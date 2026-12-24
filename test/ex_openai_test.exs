@@ -1282,4 +1282,237 @@ defmodule ExOpenAITest do
       assert ExOpenAI.extract_batches(%{}) == []
     end
   end
+
+  describe "Realtime delegates" do
+    test "create_realtime_call reaches POST /realtime/calls" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_realtime_client_secret())
+
+      assert {:ok, %{"client_secret" => _secret}} =
+               ExOpenAI.create_realtime_call(client, Fixtures.sample_sdp_offer())
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/calls"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "the call control delegates reach their exact paths" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_realtime_call("accepted"))
+
+      assert {:ok, %{"id" => "call_test_123"}} =
+               ExOpenAI.accept_realtime_call(client, "call_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/calls/call_test_123/accept"
+      assert read_json_body(conn) == %{}
+
+      stub_json(Fixtures.sample_realtime_call("ended"))
+
+      assert {:ok, %{"status" => "ended"}} =
+               ExOpenAI.hangup_realtime_call(client, "call_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/calls/call_test_123/hangup"
+      {:ok, "", _conn} = Plug.Conn.read_body(conn)
+
+      stub_json(Fixtures.sample_realtime_call("referred"))
+
+      assert {:ok, %{"status" => "referred"}} =
+               ExOpenAI.refer_realtime_call(client, "call_test_123", %{"sip" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/calls/call_test_123/refer"
+
+      stub_json(Fixtures.sample_realtime_call("rejected"))
+
+      assert {:ok, %{"status" => "rejected"}} =
+               ExOpenAI.reject_realtime_call(client, "call_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/calls/call_test_123/reject"
+    end
+
+    test "the client secret and session delegates reach their exact paths" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_realtime_client_secret())
+
+      assert {:ok, %{"client_secret" => _secret}} =
+               ExOpenAI.create_realtime_client_secret(client, %{"session" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/client_secrets"
+
+      stub_json(Fixtures.sample_realtime_session())
+
+      assert {:ok, %{"id" => "sess_test_456"}} =
+               ExOpenAI.create_realtime_session(client, %{"model" => "gpt-realtime"})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/sessions"
+
+      stub_json(Fixtures.sample_realtime_transcription_session())
+
+      assert {:ok, %{"id" => "sess_test_789"}} =
+               ExOpenAI.create_realtime_transcription_session(client, %{
+                 "model" => "gpt-realtime-whisper"
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/transcription_sessions"
+
+      stub_json(Fixtures.sample_realtime_client_secret())
+
+      assert {:ok, %{"client_secret" => _secret}} =
+               ExOpenAI.create_realtime_translation_client_secret(
+                 client,
+                 %{"session" => %{"model" => "gpt-realtime-translate"}}
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/realtime/translations/client_secrets"
+    end
+
+    test "the codec delegates delegate to ExOpenAI.Realtime" do
+      config = %{"voice" => "alloy"}
+
+      assert ExOpenAI.realtime_session_update(config) ==
+               %{"type" => "session.update", "session" => config}
+
+      assert %{"type" => "input_audio_buffer.append", "audio" => audio} =
+               ExOpenAI.realtime_append_audio_event("rawpcm")
+
+      assert Base.decode64!(audio) == "rawpcm"
+
+      assert ExOpenAI.realtime_commit_event() == %{"type" => "input_audio_buffer.commit"}
+
+      assert ExOpenAI.realtime_create_response_event() == %{"type" => "response.create"}
+
+      assert ExOpenAI.realtime_create_response_event(%{"modalities" => ["audio"]}) == %{
+               "type" => "response.create",
+               "response" => %{"modalities" => ["audio"]}
+             }
+
+      event = ExOpenAI.realtime_text_item("hello")
+      assert event["item"]["content"] == [%{"type" => "input_text", "text" => "hello"}]
+
+      output = ExOpenAI.realtime_function_call_output("call_1", "72F")
+      assert output["item"]["call_id"] == "call_1"
+
+      json = ExOpenAI.realtime_encode_event(event)
+      assert {:ok, ^event} = ExOpenAI.realtime_parse_event(json)
+      assert {:error, %Jason.DecodeError{}} = ExOpenAI.realtime_parse_event("{not json")
+
+      assert ExOpenAI.realtime_audio_delta(Fixtures.sample_realtime_audio_delta_event()) ==
+               Base.encode64("rawpcm")
+
+      assert ExOpenAI.realtime_event_type(Fixtures.sample_realtime_response_done_event()) ==
+               "response.done"
+    end
+
+    test "realtime_connect delegates to ExOpenAI.Realtime.Connection" do
+      # A closed local port makes the WebSocket connect fail; the delegate
+      # surfaces the structured error instead of exiting the caller.
+      {:ok, socket} = :gen_tcp.listen(0, [])
+      {:ok, port} = :inet.port(socket)
+      :ok = :gen_tcp.close(socket)
+
+      assert {:error, {:connect_failed, _reason}} =
+               ExOpenAI.realtime_connect(
+                 api_key: "sk-test",
+                 on_event: fn _event -> :ok end,
+                 host: "127.0.0.1",
+                 port: port
+               )
+    end
+  end
+
+  describe "Live delegates" do
+    test "the session delegates reach their exact paths" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_live_session("active"))
+
+      assert {:ok, %{"id" => "live_test_123"}} =
+               ExOpenAI.create_live_session(client, %{"session" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/live/sessions"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_live_session("accepted"))
+
+      assert {:ok, %{"status" => "accepted"}} =
+               ExOpenAI.accept_live_session(client, "live_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/live/sessions/live_test_123/accept"
+
+      stub_json(Fixtures.sample_live_session("active"))
+
+      assert {:ok, %{"status" => "active"}} =
+               ExOpenAI.fork_live_session(client, "live_test_123", %{"session" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/live/sessions/live_test_123/fork"
+
+      stub_json(Fixtures.sample_live_session("ended"))
+
+      assert {:ok, %{"status" => "ended"}} =
+               ExOpenAI.hangup_live_session(client, "live_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/live/sessions/live_test_123/hangup"
+
+      stub_json(Fixtures.sample_live_session("referred"))
+
+      assert {:ok, %{"status" => "referred"}} =
+               ExOpenAI.refer_live_session(client, "live_test_123", %{"sip" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/live/sessions/live_test_123/refer"
+
+      stub_json(Fixtures.sample_live_session("rejected"))
+
+      assert {:ok, %{"status" => "rejected"}} =
+               ExOpenAI.reject_live_session(client, "live_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/live/sessions/live_test_123/reject"
+    end
+
+    test "download_live_recording delegates to ExOpenAI.Live.content/3" do
+      client = Fixtures.test_client(@stub_name)
+
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+        Req.Test.text(conn, "RIFF-wav-bytes")
+      end)
+
+      assert {:ok, "RIFF-wav-bytes"} =
+               ExOpenAI.download_live_recording(client, "live_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/live/sessions/live_test_123/content"
+    end
+  end
 end

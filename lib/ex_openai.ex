@@ -14,8 +14,10 @@ defmodule ExOpenAI do
   Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`),
   Moderations (`ExOpenAI.Moderations`), Audio (`ExOpenAI.Audio`), Files
   & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`), Vector Stores
-  (`ExOpenAI.VectorStores`), Images (`ExOpenAI.Images`), and Batches
-  (`ExOpenAI.Batches`) are implemented.
+  (`ExOpenAI.VectorStores`), Images (`ExOpenAI.Images`), Batches
+  (`ExOpenAI.Batches`), the Realtime API and its WebSocket session
+  (`ExOpenAI.Realtime`, `ExOpenAI.Realtime.Connection`), and the agent
+  Live API (`ExOpenAI.Live`) are implemented.
 
   ## Usage
 
@@ -71,8 +73,10 @@ defmodule ExOpenAI do
     Embeddings,
     Files,
     Images,
+    Live,
     Models,
     Moderations,
+    Realtime,
     Responses,
     Uploads,
     VectorStores
@@ -1149,4 +1153,279 @@ defmodule ExOpenAI do
   """
   @spec extract_batches(map()) :: [map()]
   defdelegate extract_batches(response), to: Batches
+
+  # ---------------------------------------------------------------------------
+  # Realtime API (/realtime) — see ExOpenAI.Realtime
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a realtime call (`POST /realtime/calls`); `sdp` is the SDP offer
+  text, sent as an `application/sdp` body. Pass `session:` to switch the
+  request to multipart form data carrying the offer plus the JSON-encoded
+  session configuration.
+
+  See `ExOpenAI.Realtime.create_call/3`.
+  """
+  @spec create_realtime_call(Client.client(), binary(), keyword()) :: Client.response()
+  defdelegate create_realtime_call(client, sdp, opts \\ []), to: Realtime, as: :create_call
+
+  @doc """
+  Accepts a realtime call (`POST /realtime/calls/{call_id}/accept`);
+  `params` passes through as the JSON body and defaults to `%{}`.
+
+  See `ExOpenAI.Realtime.accept_call/4`.
+  """
+  @spec accept_realtime_call(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate accept_realtime_call(client, call_id, params \\ %{}, opts \\ []),
+    to: Realtime,
+    as: :accept_call
+
+  @doc """
+  Hangs up a realtime call (`POST /realtime/calls/{call_id}/hangup`).
+
+  See `ExOpenAI.Realtime.hangup_call/3`.
+  """
+  @spec hangup_realtime_call(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate hangup_realtime_call(client, call_id, opts \\ []), to: Realtime, as: :hangup_call
+
+  @doc """
+  Refers (transfers) a realtime call (`POST /realtime/calls/{call_id}/refer`).
+
+  See `ExOpenAI.Realtime.refer_call/4`.
+  """
+  @spec refer_realtime_call(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate refer_realtime_call(client, call_id, params \\ %{}, opts \\ []),
+    to: Realtime,
+    as: :refer_call
+
+  @doc """
+  Rejects a realtime call (`POST /realtime/calls/{call_id}/reject`).
+
+  See `ExOpenAI.Realtime.reject_call/4`.
+  """
+  @spec reject_realtime_call(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate reject_realtime_call(client, call_id, params \\ %{}, opts \\ []),
+    to: Realtime,
+    as: :reject_call
+
+  @doc """
+  Creates a realtime client secret (`POST /realtime/client_secrets`) — the
+  short-lived secret clients present when connecting to the realtime
+  WebSocket.
+
+  See `ExOpenAI.Realtime.create_client_secret/3`.
+  """
+  @spec create_realtime_client_secret(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_realtime_client_secret(client, params, opts \\ []),
+    to: Realtime,
+    as: :create_client_secret
+
+  @doc """
+  Creates a realtime session (`POST /realtime/sessions`).
+
+  See `ExOpenAI.Realtime.create_session/3`.
+  """
+  @spec create_realtime_session(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_realtime_session(client, params, opts \\ []),
+    to: Realtime,
+    as: :create_session
+
+  @doc """
+  Creates a realtime transcription session
+  (`POST /realtime/transcription_sessions`).
+
+  See `ExOpenAI.Realtime.create_transcription_session/3`.
+  """
+  @spec create_realtime_transcription_session(Client.client(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_realtime_transcription_session(client, params, opts \\ []),
+    to: Realtime,
+    as: :create_transcription_session
+
+  @doc """
+  Creates a realtime translation client secret
+  (`POST /realtime/translations/client_secrets`).
+
+  See `ExOpenAI.Realtime.create_translation_client_secret/3`.
+  """
+  @spec create_realtime_translation_client_secret(Client.client(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_realtime_translation_client_secret(client, params, opts \\ []),
+    to: Realtime,
+    as: :create_translation_client_secret
+
+  @doc """
+  Builds a `session.update` client event wrapping the given session
+  configuration map (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.session_update/1`.
+  """
+  @spec realtime_session_update(map()) :: map()
+  defdelegate realtime_session_update(config), to: Realtime, as: :session_update
+
+  @doc """
+  Builds an `input_audio_buffer.append` client event carrying
+  base64-encoded PCM audio (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.append_audio_event/1`.
+  """
+  @spec realtime_append_audio_event(binary()) :: map()
+  defdelegate realtime_append_audio_event(pcm), to: Realtime, as: :append_audio_event
+
+  @doc """
+  Builds an `input_audio_buffer.commit` client event (manual turn end;
+  realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.commit_event/0`.
+  """
+  @spec realtime_commit_event() :: map()
+  defdelegate realtime_commit_event(), to: Realtime, as: :commit_event
+
+  @doc """
+  Builds a `response.create` client event, optionally carrying a response
+  configuration map (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.create_response_event/1`.
+  """
+  @spec realtime_create_response_event(map()) :: map()
+  defdelegate realtime_create_response_event(config \\ %{}),
+    to: Realtime,
+    as: :create_response_event
+
+  @doc """
+  Builds a `conversation.item.create` client event carrying a user text
+  message (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.text_item/1`.
+  """
+  @spec realtime_text_item(String.t()) :: map()
+  defdelegate realtime_text_item(text), to: Realtime, as: :text_item
+
+  @doc """
+  Builds a `conversation.item.create` client event returning a
+  function/tool result (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.function_call_output/2`.
+  """
+  @spec realtime_function_call_output(String.t(), String.t()) :: map()
+  defdelegate realtime_function_call_output(call_id, output),
+    to: Realtime,
+    as: :function_call_output
+
+  @doc """
+  Encodes a client event map to a JSON string for the wire (realtime
+  WebSocket codec).
+
+  See `ExOpenAI.Realtime.encode/1`.
+  """
+  @spec realtime_encode_event(map()) :: String.t()
+  defdelegate realtime_encode_event(event), to: Realtime, as: :encode
+
+  @doc """
+  Parses a realtime server event — a JSON string is decoded, a map passes
+  through (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.parse_event/1`.
+  """
+  @spec realtime_parse_event(binary() | map()) :: {:ok, map()} | {:error, term()}
+  defdelegate realtime_parse_event(event), to: Realtime, as: :parse_event
+
+  @doc """
+  Extracts base64 audio from a `response.output_audio.delta` event, or nil
+  (realtime WebSocket codec).
+
+  See `ExOpenAI.Realtime.audio_delta/1`.
+  """
+  @spec realtime_audio_delta(map()) :: String.t() | nil
+  defdelegate realtime_audio_delta(event), to: Realtime, as: :audio_delta
+
+  @doc """
+  Returns the `type` of a realtime server event, or nil (realtime
+  WebSocket codec).
+
+  See `ExOpenAI.Realtime.event_type/1`.
+  """
+  @spec realtime_event_type(map()) :: String.t() | nil
+  defdelegate realtime_event_type(event), to: Realtime, as: :event_type
+
+  @doc """
+  Opens a realtime Voice Agent WebSocket session.
+
+  See `ExOpenAI.Realtime.Connection` for options and `ExOpenAI.Realtime`
+  for the event builders/parsers.
+  """
+  defdelegate realtime_connect(opts), to: ExOpenAI.Realtime.Connection, as: :connect
+
+  # ---------------------------------------------------------------------------
+  # Live API (/live/sessions) — see ExOpenAI.Live
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a Live session (`POST /live/sessions`); an agent phone call you
+  orchestrate through the Live API.
+
+  See `ExOpenAI.Live.create_session/3`.
+  """
+  @spec create_live_session(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_live_session(client, params, opts \\ []), to: Live, as: :create_session
+
+  @doc """
+  Accepts a Live session (`POST /live/sessions/{session_id}/accept`).
+
+  See `ExOpenAI.Live.accept_session/4`.
+  """
+  @spec accept_live_session(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate accept_live_session(client, session_id, params \\ %{}, opts \\ []),
+    to: Live,
+    as: :accept_session
+
+  @doc """
+  Forks a Live session (`POST /live/sessions/{session_id}/fork`);
+  `params` carries the fork configuration.
+
+  See `ExOpenAI.Live.fork_session/4`.
+  """
+  @spec fork_live_session(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate fork_live_session(client, session_id, params, opts \\ []),
+    to: Live,
+    as: :fork_session
+
+  @doc """
+  Hangs up a Live session (`POST /live/sessions/{session_id}/hangup`).
+
+  See `ExOpenAI.Live.hangup_session/3`.
+  """
+  @spec hangup_live_session(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate hangup_live_session(client, session_id, opts \\ []), to: Live, as: :hangup_session
+
+  @doc """
+  Refers (transfers) a Live session (`POST /live/sessions/{session_id}/refer`).
+
+  See `ExOpenAI.Live.refer_session/4`.
+  """
+  @spec refer_live_session(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate refer_live_session(client, session_id, params \\ %{}, opts \\ []),
+    to: Live,
+    as: :refer_session
+
+  @doc """
+  Rejects a Live session (`POST /live/sessions/{session_id}/reject`).
+
+  See `ExOpenAI.Live.reject_session/4`.
+  """
+  @spec reject_live_session(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate reject_live_session(client, session_id, params \\ %{}, opts \\ []),
+    to: Live,
+    as: :reject_session
+
+  @doc """
+  Downloads a Live session's call recording as raw audio bytes
+  (`GET /live/sessions/{session_id}/content`).
+
+  See `ExOpenAI.Live.content/3`.
+  """
+  @spec download_live_recording(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate download_live_recording(client, session_id, opts \\ []),
+    to: Live,
+    as: :content
 end
