@@ -876,6 +876,120 @@ defmodule ExOpenAI.Fixtures do
   end
 
   # ===========================================================================
+  # Images
+  # ===========================================================================
+
+  # Generated image bytes (the "b64_json" field decodes to these; shaped
+  # like the start of a small PNG).
+  def sample_image_bytes, do: <<0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A>>
+
+  # The base64 form the API returns for GPT image models.
+  def sample_image_b64, do: Base.encode64(sample_image_bytes())
+
+  # A generated image asset as returned in "data" (GPT image models always
+  # return base64 "b64_json").
+  def sample_image_asset(b64 \\ sample_image_b64()) do
+    %{"b64_json" => b64}
+  end
+
+  def sample_image_usage do
+    %{
+      "total_tokens" => 100,
+      "input_tokens" => 50,
+      "output_tokens" => 50,
+      "input_tokens_details" => %{"text_tokens" => 10, "image_tokens" => 40}
+    }
+  end
+
+  # ImagesResponse from POST /images/generations and POST /images/edits.
+  def sample_images_response do
+    %{
+      "created" => 1_734_220_800,
+      "data" => [sample_image_asset()],
+      "output_format" => "png",
+      "size" => "1024x1024",
+      "usage" => sample_image_usage()
+    }
+  end
+
+  # The same response shape with a "url" asset (extract_image_urls/1).
+  def sample_image_url_response do
+    %{
+      "created" => 1_734_220_800,
+      "data" => [%{"url" => "https://example.com/img.png"}]
+    }
+  end
+
+  # -- Streaming (partial image) events --
+
+  def sample_image_gen_partial_event(index \\ 0) do
+    %{
+      "type" => "image_generation.partial_image",
+      "b64_json" => sample_image_b64(),
+      "created_at" => 1_620_000_000,
+      "size" => "1024x1024",
+      "quality" => "high",
+      "background" => "transparent",
+      "output_format" => "png",
+      "partial_image_index" => index
+    }
+  end
+
+  def sample_image_gen_completed_event do
+    %{
+      "type" => "image_generation.completed",
+      "b64_json" => sample_image_b64(),
+      "created_at" => 1_620_000_000,
+      "size" => "1024x1024",
+      "quality" => "high",
+      "background" => "transparent",
+      "output_format" => "png",
+      "usage" => sample_image_usage()
+    }
+  end
+
+  def sample_image_edit_partial_event(index \\ 0) do
+    Map.put(sample_image_gen_partial_event(index), "type", "image_edit.partial_image")
+  end
+
+  def sample_image_edit_completed_event do
+    %{
+      "type" => "image_edit.completed",
+      "b64_json" => sample_image_b64(),
+      "created_at" => 1_620_000_000,
+      "size" => "1024x1024",
+      "quality" => "high",
+      "background" => "transparent",
+      "output_format" => "png",
+      "usage" => sample_image_usage()
+    }
+  end
+
+  # SSE wire format for an image stream: one `event:`/`data:` pair per
+  # event, terminated by the `[DONE]` sentinel. Partial images arrive as
+  # image_generation.partial_image / image_edit.partial_image events, then
+  # the final image as the .completed event.
+  def sample_image_sse_wire(events) do
+    body =
+      Enum.map_join(events, fn event ->
+        "event: #{event["type"]}\ndata: #{Jason.encode!(event)}\n\n"
+      end)
+
+    body <> "data: [DONE]\n\n"
+  end
+
+  # POST /images/edits rejects an undecodable or missing input image (400).
+  def sample_image_file_error do
+    %{
+      "error" => %{
+        "message" => "The image could not be decoded",
+        "type" => "invalid_request_error",
+        "code" => "invalid_image"
+      }
+    }
+  end
+
+  # ===========================================================================
   # Vector Stores
   # ===========================================================================
 

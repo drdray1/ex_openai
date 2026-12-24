@@ -13,8 +13,9 @@ defmodule ExOpenAI do
   (`ExOpenAI.Chat`), the Conversations API (`ExOpenAI.Conversations`),
   Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`),
   Moderations (`ExOpenAI.Moderations`), Audio (`ExOpenAI.Audio`), Files
-  & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`) and Vector Stores
-  (`ExOpenAI.VectorStores`) are implemented (Phases 1–2).
+  & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`), Vector Stores
+  (`ExOpenAI.VectorStores`) and Images (`ExOpenAI.Images`) are
+  implemented (Phases 1–2).
 
   ## Usage
 
@@ -68,6 +69,7 @@ defmodule ExOpenAI do
     Conversations,
     Embeddings,
     Files,
+    Images,
     Models,
     Moderations,
     Responses,
@@ -1013,4 +1015,81 @@ defmodule ExOpenAI do
   """
   @spec extract_vector_store_files(map()) :: [map()]
   defdelegate extract_vector_store_files(response), to: VectorStores
+
+  # ---------------------------------------------------------------------------
+  # Images API (/images) — see ExOpenAI.Images
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Generates images from a text prompt (`POST /images/generations`);
+  `params` carries `"model"`, `"prompt"`, `"size"`, `"quality"`, `"n"`,
+  `"stream"`, `"partial_images"`, and any other parameter the endpoint
+  accepts. A `"stream" => true` response of partial-image events comes back
+  as `{:ok, [events]}`.
+
+  See `ExOpenAI.Images.create_image/3`.
+  """
+  @spec create_image(Client.client(), map(), keyword()) ::
+          {:ok, term()} | {:ok, [map()]} | {:error, term()}
+  defdelegate create_image(client, params, opts \\ []), to: Images
+
+  @doc """
+  Streams image generation, invoking `callback` for each SSE event
+  (`image_generation.partial_image` / `image_generation.completed`) as it
+  arrives (`POST /images/generations` with `"stream" => true`).
+
+  See `ExOpenAI.Images.stream_image/4`.
+  """
+  @spec stream_image(Client.client(), map(), (map() -> any()), keyword()) ::
+          :ok | {:error, term()}
+  defdelegate stream_image(client, params, callback, opts \\ []), to: Images
+
+  @doc """
+  Creates an edited or extended image from one or more source images
+  (`POST /images/edits`). `images` is an image source or a list of them
+  (paths, `{:file, path}`, `{filename, contents}`, or
+  `{:content, bytes, filename}`), sent as repeated `image[]` multipart
+  parts; a `mask:` option uploads the optional mask part. Reference maps or
+  `nil` send a JSON body with file references instead. With `callback:` the
+  request streams `image_edit.partial_image` / `image_edit.completed`
+  events to it.
+
+  See `ExOpenAI.Images.create_image_edit/4`.
+  """
+  @spec create_image_edit(Client.client(), term(), map(), keyword()) ::
+          {:ok, term()} | {:ok, [map()]} | {:error, term()}
+  defdelegate create_image_edit(client, images, params \\ %{}, opts \\ []), to: Images
+
+  @doc """
+  Extracts the generated image list from an Images API response.
+
+  See `ExOpenAI.Images.extract_images/1`.
+  """
+  @spec extract_images(map()) :: [map()]
+  defdelegate extract_images(response), to: Images
+
+  @doc """
+  Extracts image URLs from an Images API response.
+
+  See `ExOpenAI.Images.extract_image_urls/1`.
+  """
+  @spec extract_image_urls(map()) :: [String.t()]
+  defdelegate extract_image_urls(response), to: Images
+
+  @doc """
+  Extracts base64 image payloads from an Images API response.
+
+  See `ExOpenAI.Images.extract_image_b64/1`.
+  """
+  @spec extract_image_b64(map()) :: [String.t()]
+  defdelegate extract_image_b64(response), to: Images
+
+  @doc """
+  Maps an image API result to `{:ok, body}` or `{:error, %ExOpenAI.Error{}}`.
+
+  See `ExOpenAI.Images.handle_image_response/1`.
+  """
+  @spec handle_image_response({:ok, Req.Response.t()} | {:error, term()}) ::
+          {:ok, term()} | {:error, ExOpenAI.Error.t()}
+  defdelegate handle_image_response(result), to: Images
 end
