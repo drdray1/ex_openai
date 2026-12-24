@@ -223,6 +223,16 @@ defmodule ExOpenAI.AudioTest do
       # extracted; the status, reason and request still carry through.
       assert error.status == 401
     end
+
+    test "propagates transport errors as {:error, reason}" do
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+        Req.Test.transport_error(conn, :timeout)
+      end)
+
+      assert {:error, %Req.TransportError{reason: :timeout}} =
+               Audio.stream_speech(client(), speech_params(), fn _event -> :ok end)
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -336,6 +346,28 @@ defmodule ExOpenAI.AudioTest do
       assert read_body(conn) =~ ~s(name="response_format")
     end
 
+    test "sends the diarized_json response format and returns speaker-labeled segments" do
+      stub_json(200, Fixtures.sample_diarized_transcription())
+
+      params = %{
+        "model" => "whisper-1",
+        "response_format" => "diarized_json",
+        "timestamp_granularities" => ["word", "segment"]
+      }
+
+      source = {:content, Fixtures.sample_speech_audio(), "meeting.wav"}
+
+      assert {:ok, result} = Audio.create_transcription(client(), source, params)
+      assert result == Fixtures.sample_diarized_transcription()
+      assert [%{"speaker" => "SPEAKER_00"}] = result["segments"]
+
+      conn = assert_stubbed_request("POST", "/v1/audio/transcriptions")
+      body = read_body(conn)
+      assert body =~ ~s(name="response_format")
+      assert body =~ "diarized_json"
+      assert length(Regex.scan(~r/timestamp_granularities\[\]/, body)) == 2
+    end
+
     test "sends list parameters as repeated key[] parts and drops nil values" do
       stub_json(200, Fixtures.sample_transcription())
 
@@ -416,6 +448,24 @@ defmodule ExOpenAI.AudioTest do
       assert body =~ ~s(name="stream")
       assert body =~ "true"
       assert body =~ ~s(name="file")
+    end
+
+    test "maps an HTTP error to ExOpenAI.Error before the stream starts with :callback" do
+      stub_json(429, Fixtures.sample_rate_limit_error())
+
+      params = %{"model" => "whisper-1"}
+      source = {:content, Fixtures.sample_speech_audio(), "meeting.wav"}
+
+      assert {:error, %Error{status: 429, reason: :rate_limited}} =
+               Audio.create_transcription(
+                 client(),
+                 source,
+                 params,
+                 callback: fn _event -> :ok end
+               )
+
+      conn = assert_stubbed_request("POST", "/v1/audio/transcriptions")
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
     end
   end
 
@@ -509,6 +559,16 @@ defmodule ExOpenAI.AudioTest do
       assert conn.query_string =~ "after=cons_b"
       assert conn.query_string =~ "limit=2"
     end
+
+    test "maps a 401 error to :unauthorized" do
+      stub_json(401, Fixtures.sample_error_response())
+
+      assert {:error, %Error{status: 401, reason: :unauthorized}} =
+               Audio.list_voice_consents(client())
+
+      conn = assert_stubbed_request("GET", "/v1/audio/voice_consents")
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -584,6 +644,16 @@ defmodule ExOpenAI.AudioTest do
       assert deleted["deleted"] == true
 
       conn = assert_stubbed_request("DELETE", "/v1/audio/voice_consents/cons_test_1234")
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "maps a 404 to :not_found" do
+      stub_json(404, Fixtures.sample_not_found_error())
+
+      assert {:error, %Error{status: 404, reason: :not_found}} =
+               Audio.delete_voice_consent(client(), "cons_missing")
+
+      conn = assert_stubbed_request("DELETE", "/v1/audio/voice_consents/cons_missing")
       assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
     end
   end
@@ -668,6 +738,16 @@ defmodule ExOpenAI.AudioTest do
       assert deleted["deleted"] == true
 
       conn = assert_stubbed_request("DELETE", "/v1/audio/voices/voice_test_1234")
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "maps a 404 to :not_found" do
+      stub_json(404, Fixtures.sample_not_found_error())
+
+      assert {:error, %Error{status: 404, reason: :not_found}} =
+               Audio.delete_voice(client(), "voice_missing")
+
+      conn = assert_stubbed_request("DELETE", "/v1/audio/voices/voice_missing")
       assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
     end
   end

@@ -651,6 +651,30 @@ defmodule ExOpenAI.Fixtures do
     }
   end
 
+  # Diarized transcription ("response_format" => "diarized_json"):
+  # verbose_json-style segments and words, each labeled with a speaker.
+  def sample_diarized_transcription do
+    %{
+      "task" => "transcribe",
+      "language" => "en",
+      "duration" => 2.4,
+      "text" => sample_transcription_text(),
+      "segments" => [
+        %{
+          "id" => "seg_0",
+          "seek" => 0,
+          "start" => 0.0,
+          "end" => 2.4,
+          "text" => sample_transcription_text(),
+          "type" => "speaker",
+          "speaker" => "SPEAKER_00",
+          "confidence" => 0.98
+        }
+      ],
+      "words" => []
+    }
+  end
+
   def sample_transcript_text_delta_event(delta) do
     %{"type" => "transcript.text.delta", "delta" => delta}
   end
