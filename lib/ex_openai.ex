@@ -17,8 +17,9 @@ defmodule ExOpenAI do
   (`ExOpenAI.VectorStores`), Images (`ExOpenAI.Images`), Batches
   (`ExOpenAI.Batches`), the Realtime API and its WebSocket session
   (`ExOpenAI.Realtime`, `ExOpenAI.Realtime.Connection`), the agent
-  Live API (`ExOpenAI.Live`), and Webhooks (`ExOpenAI.Webhooks`) are
-  implemented.
+  Live API (`ExOpenAI.Live`), Webhooks (`ExOpenAI.Webhooks`), and the
+  Agents API (`ExOpenAI.Agents` and the `ExOpenAI.Agents.*`
+  sub-modules) are implemented.
 
   ## Usage
 
@@ -66,6 +67,12 @@ defmodule ExOpenAI do
   @version Mix.Project.config()[:version]
 
   alias ExOpenAI.{
+    Agents,
+    Agents.Automations,
+    Agents.Environments,
+    Agents.HistoryStores,
+    Agents.MemoryStores,
+    Agents.Sessions,
     Audio,
     Batches,
     Chat,
@@ -1561,4 +1568,799 @@ defmodule ExOpenAI do
   defdelegate verify_webhook_signature(body, headers, secret, opts \\ []),
     to: Webhooks,
     as: :verify_signature
+
+  # ---------------------------------------------------------------------------
+  # Agents API (/agents) — see ExOpenAI.Agents and ExOpenAI.Agents.*
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists agents (`GET /agents`); query parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.list/2`.
+  """
+  @spec list_agents(Client.client(), keyword()) :: Client.response()
+  defdelegate list_agents(client, opts \\ []), to: Agents, as: :list
+
+  @doc """
+  Creates an agent (`POST /agents`); `params` carries the agent
+  configuration ("name", "model", "instructions", ...).
+
+  See `ExOpenAI.Agents.create/3`.
+  """
+  @spec create_agent(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_agent(client, params, opts \\ []), to: Agents, as: :create
+
+  @doc """
+  Retrieves an agent (`GET /agents/{agent_id}`).
+
+  See `ExOpenAI.Agents.retrieve/3`.
+  """
+  @spec retrieve_agent(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_agent(client, agent_id, opts \\ []), to: Agents, as: :retrieve
+
+  @doc """
+  Updates an agent (`POST /agents/{agent_id}`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Agents.update/4`.
+  """
+  @spec update_agent(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_agent(client, agent_id, params, opts \\ []), to: Agents, as: :update
+
+  @doc """
+  Deletes an agent (`DELETE /agents/{agent_id}`).
+
+  See `ExOpenAI.Agents.delete/3`.
+  """
+  @spec delete_agent(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_agent(client, agent_id, opts \\ []), to: Agents, as: :delete
+
+  @doc """
+  Creates an automation (`POST /agents/automations`); `params` carries
+  the automation configuration (agent, trigger, input).
+
+  See `ExOpenAI.Agents.Automations.create/3`.
+  """
+  @spec create_agent_automation(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_agent_automation(client, params, opts \\ []),
+    to: Automations,
+    as: :create
+
+  @doc """
+  Lists automations (`GET /agents/automations`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Automations.list/2`.
+  """
+  @spec list_agent_automations(Client.client(), keyword()) :: Client.response()
+  defdelegate list_agent_automations(client, opts \\ []),
+    to: Automations,
+    as: :list
+
+  @doc """
+  Gets an automation
+  (`GET /agents/automations/{automation_id}`).
+
+  See `ExOpenAI.Agents.Automations.get/3`.
+  """
+  @spec get_agent_automation(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_agent_automation(client, automation_id, opts \\ []),
+    to: Automations,
+    as: :get
+
+  @doc """
+  Updates an automation
+  (`POST /agents/automations/{automation_id}`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Agents.Automations.update/4`.
+  """
+  @spec update_agent_automation(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_agent_automation(client, automation_id, params, opts \\ []),
+    to: Automations,
+    as: :update
+
+  @doc """
+  Deletes an automation
+  (`DELETE /agents/automations/{automation_id}`).
+
+  See `ExOpenAI.Agents.Automations.delete/3`.
+  """
+  @spec delete_agent_automation(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_agent_automation(client, automation_id, opts \\ []),
+    to: Automations,
+    as: :delete
+
+  @doc """
+  Pauses an automation
+  (`POST /agents/automations/{automation_id}/pause`).
+
+  See `ExOpenAI.Agents.Automations.pause/3`.
+  """
+  @spec pause_agent_automation(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate pause_agent_automation(client, automation_id, opts \\ []),
+    to: Automations,
+    as: :pause
+
+  @doc """
+  Resumes an automation
+  (`POST /agents/automations/{automation_id}/resume`).
+
+  See `ExOpenAI.Agents.Automations.resume/3`.
+  """
+  @spec resume_agent_automation(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate resume_agent_automation(client, automation_id, opts \\ []),
+    to: Automations,
+    as: :resume
+
+  @doc """
+  Invokes an automation
+  (`POST /agents/automations/{automation_id}/invocations`); triggers one
+  run now and returns its invocation object.
+
+  See `ExOpenAI.Agents.Automations.create_invocation/3`.
+  """
+  @spec create_agent_automation_invocation(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate create_agent_automation_invocation(client, automation_id, opts \\ []),
+    to: Automations,
+    as: :create_invocation
+
+  @doc """
+  Lists automation invocations
+  (`GET /agents/automations/{automation_id}/invocations`); query
+  parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Automations.list_invocations/3`.
+  """
+  @spec list_agent_automation_invocations(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_agent_automation_invocations(client, automation_id, opts \\ []),
+    to: Automations,
+    as: :list_invocations
+
+  @doc """
+  Gets an automation invocation
+  (`GET /agents/automations/{automation_id}/invocations/{invocation_id}`).
+
+  See `ExOpenAI.Agents.Automations.get_invocation/4`.
+  """
+  @spec get_agent_automation_invocation(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_agent_automation_invocation(client, automation_id, invocation_id, opts \\ []),
+    to: Automations,
+    as: :get_invocation
+
+  @doc """
+  Lists agent environments (`GET /agents/environments`); query
+  parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Environments.list/2`.
+  """
+  @spec list_agent_environments(Client.client(), keyword()) :: Client.response()
+  defdelegate list_agent_environments(client, opts \\ []),
+    to: Environments,
+    as: :list
+
+  @doc """
+  Creates an agent environment (`POST /agents/environments`); `params`
+  carries the environment configuration. Pass `idempotency_key:` to send
+  an `Idempotency-Key` header (only sent when provided).
+
+  See `ExOpenAI.Agents.Environments.create/3`.
+  """
+  @spec create_agent_environment(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_agent_environment(client, params, opts \\ []),
+    to: Environments,
+    as: :create
+
+  @doc """
+  Retrieves an agent environment
+  (`GET /agents/environments/{environment_id}`).
+
+  See `ExOpenAI.Agents.Environments.retrieve/3`.
+  """
+  @spec retrieve_agent_environment(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_agent_environment(client, environment_id, opts \\ []),
+    to: Environments,
+    as: :retrieve
+
+  @doc """
+  Lists agent environment files
+  (`GET /agents/environments/{environment_id}/files`); query parameters
+  pass through `params:`.
+
+  See `ExOpenAI.Agents.Environments.list_files/3`.
+  """
+  @spec list_agent_environment_files(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_agent_environment_files(client, environment_id, opts \\ []),
+    to: Environments,
+    as: :list_files
+
+  @doc """
+  Writes an agent environment file
+  (`POST /agents/environments/{environment_id}/files`); `params` carries
+  the file to write.
+
+  See `ExOpenAI.Agents.Environments.create_file/4`.
+  """
+  @spec create_agent_environment_file(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_agent_environment_file(client, environment_id, params, opts \\ []),
+    to: Environments,
+    as: :create_file
+
+  @doc """
+  Lists agent environment templates
+  (`GET /agents/environments/templates`).
+
+  See `ExOpenAI.Agents.Environments.list_templates/2`.
+  """
+  @spec list_agent_environment_templates(Client.client(), keyword()) :: Client.response()
+  defdelegate list_agent_environment_templates(client, opts \\ []),
+    to: Environments,
+    as: :list_templates
+
+  @doc """
+  Creates an agent environment template
+  (`POST /agents/environments/templates`); `params` carries the
+  environment definition the template captures.
+
+  See `ExOpenAI.Agents.Environments.create_template/3`.
+  """
+  @spec create_agent_environment_template(Client.client(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_agent_environment_template(client, params, opts \\ []),
+    to: Environments,
+    as: :create_template
+
+  @doc """
+  Retrieves an agent environment template
+  (`GET /agents/environments/templates/{environment_template_id}`).
+
+  See `ExOpenAI.Agents.Environments.retrieve_template/3`.
+  """
+  @spec retrieve_agent_environment_template(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_agent_environment_template(client, environment_template_id, opts \\ []),
+    to: Environments,
+    as: :retrieve_template
+
+  @doc """
+  Updates an agent environment template
+  (`POST /agents/environments/templates/{environment_template_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Agents.Environments.update_template/4`.
+  """
+  @spec update_agent_environment_template(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_agent_environment_template(
+                client,
+                environment_template_id,
+                params,
+                opts \\ []
+              ),
+              to: Environments,
+              as: :update_template
+
+  @doc """
+  Deletes an agent environment template
+  (`DELETE /agents/environments/templates/{environment_template_id}`).
+
+  See `ExOpenAI.Agents.Environments.delete_template/3`.
+  """
+  @spec delete_agent_environment_template(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_agent_environment_template(client, environment_template_id, opts \\ []),
+    to: Environments,
+    as: :delete_template
+
+  @doc """
+  Creates a history store (`POST /agents/history_stores`); `params`
+  carries the store configuration.
+
+  See `ExOpenAI.Agents.HistoryStores.create/3`.
+  """
+  @spec create_history_store(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_history_store(client, params, opts \\ []),
+    to: HistoryStores,
+    as: :create
+
+  @doc """
+  Lists history stores (`GET /agents/history_stores`); query parameters
+  pass through `params:`.
+
+  See `ExOpenAI.Agents.HistoryStores.list/2`.
+  """
+  @spec list_history_stores(Client.client(), keyword()) :: Client.response()
+  defdelegate list_history_stores(client, opts \\ []),
+    to: HistoryStores,
+    as: :list
+
+  @doc """
+  Retrieves a history store
+  (`GET /agents/history_stores/{store_id}`).
+
+  See `ExOpenAI.Agents.HistoryStores.retrieve/3`.
+  """
+  @spec retrieve_history_store(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_history_store(client, store_id, opts \\ []),
+    to: HistoryStores,
+    as: :retrieve
+
+  @doc """
+  Updates a history store
+  (`POST /agents/history_stores/{store_id}`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Agents.HistoryStores.update/4`.
+  """
+  @spec update_history_store(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_history_store(client, store_id, params, opts \\ []),
+    to: HistoryStores,
+    as: :update
+
+  @doc """
+  Deletes a history store (`DELETE /agents/history_stores/{store_id}`).
+
+  See `ExOpenAI.Agents.HistoryStores.delete/3`.
+  """
+  @spec delete_history_store(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_history_store(client, store_id, opts \\ []),
+    to: HistoryStores,
+    as: :delete
+
+  @doc """
+  Lists history store sessions
+  (`GET /agents/history_stores/{store_id}/sessions`); query parameters
+  pass through `params:`.
+
+  See `ExOpenAI.Agents.HistoryStores.list_sessions/3`.
+  """
+  @spec list_history_store_sessions(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_history_store_sessions(client, store_id, opts \\ []),
+    to: HistoryStores,
+    as: :list_sessions
+
+  @doc """
+  Creates a memory store (`POST /agents/memory_stores`); `params`
+  carries the store configuration.
+
+  See `ExOpenAI.Agents.MemoryStores.create/3`.
+  """
+  @spec create_memory_store(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_memory_store(client, params, opts \\ []),
+    to: MemoryStores,
+    as: :create
+
+  @doc """
+  Lists memory stores (`GET /agents/memory_stores`); query parameters
+  pass through `params:`.
+
+  See `ExOpenAI.Agents.MemoryStores.list/2`.
+  """
+  @spec list_memory_stores(Client.client(), keyword()) :: Client.response()
+  defdelegate list_memory_stores(client, opts \\ []),
+    to: MemoryStores,
+    as: :list
+
+  @doc """
+  Retrieves a memory store
+  (`GET /agents/memory_stores/{store_id}`).
+
+  See `ExOpenAI.Agents.MemoryStores.retrieve/3`.
+  """
+  @spec retrieve_memory_store(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_memory_store(client, store_id, opts \\ []),
+    to: MemoryStores,
+    as: :retrieve
+
+  @doc """
+  Updates a memory store
+  (`POST /agents/memory_stores/{store_id}`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Agents.MemoryStores.update/4`.
+  """
+  @spec update_memory_store(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_memory_store(client, store_id, params, opts \\ []),
+    to: MemoryStores,
+    as: :update
+
+  @doc """
+  Creates a memory note
+  (`POST /agents/memory_stores/{store_id}/notes`); `params` carries the
+  note (`"content"` and metadata).
+
+  See `ExOpenAI.Agents.MemoryStores.create_note/4`.
+  """
+  @spec create_memory_note(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate create_memory_note(client, store_id, params, opts \\ []),
+    to: MemoryStores,
+    as: :create_note
+
+  @doc """
+  Lists memory notes
+  (`GET /agents/memory_stores/{store_id}/notes`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.MemoryStores.list_notes/3`.
+  """
+  @spec list_memory_notes(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_memory_notes(client, store_id, opts \\ []),
+    to: MemoryStores,
+    as: :list_notes
+
+  @doc """
+  Retrieves a memory note
+  (`GET /agents/memory_stores/{store_id}/notes/{note_id}`).
+
+  See `ExOpenAI.Agents.MemoryStores.retrieve_note/4`.
+  """
+  @spec retrieve_memory_note(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_memory_note(client, store_id, note_id, opts \\ []),
+    to: MemoryStores,
+    as: :retrieve_note
+
+  @doc """
+  Updates a memory note
+  (`POST /agents/memory_stores/{store_id}/notes/{note_id}`); `params`
+  carries the fields to change.
+
+  See `ExOpenAI.Agents.MemoryStores.update_note/5`.
+  """
+  @spec update_memory_note(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_memory_note(client, store_id, note_id, params, opts \\ []),
+    to: MemoryStores,
+    as: :update_note
+
+  @doc """
+  Deletes a memory note
+  (`DELETE /agents/memory_stores/{store_id}/notes/{note_id}`).
+
+  See `ExOpenAI.Agents.MemoryStores.delete_note/4`.
+  """
+  @spec delete_memory_note(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_memory_note(client, store_id, note_id, opts \\ []),
+    to: MemoryStores,
+    as: :delete_note
+
+  @doc """
+  Lists agent sessions (`GET /agents/sessions`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list/2`.
+  """
+  @spec list_agent_sessions(Client.client(), keyword()) :: Client.response()
+  defdelegate list_agent_sessions(client, opts \\ []), to: Sessions, as: :list
+
+  @doc """
+  Creates an agent session (`POST /agents/sessions`); `params` carries
+  the agent to run and its input.
+
+  See `ExOpenAI.Agents.Sessions.create/3`.
+  """
+  @spec create_agent_session(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_agent_session(client, params, opts \\ []), to: Sessions, as: :create
+
+  @doc """
+  Retrieves an agent session (`GET /agents/sessions/{session_id}`).
+
+  See `ExOpenAI.Agents.Sessions.retrieve/3`.
+  """
+  @spec retrieve_agent_session(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_agent_session(client, session_id, opts \\ []), to: Sessions, as: :retrieve
+
+  @doc """
+  Updates an agent session
+  (`POST /agents/sessions/{session_id}`); `params` carries the fields to
+  change.
+
+  See `ExOpenAI.Agents.Sessions.update/4`.
+  """
+  @spec update_agent_session(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_agent_session(client, session_id, params, opts \\ []),
+    to: Sessions,
+    as: :update
+
+  @doc """
+  Deletes an agent session (`DELETE /agents/sessions/{session_id}`).
+
+  See `ExOpenAI.Agents.Sessions.delete/3`.
+  """
+  @spec delete_agent_session(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_agent_session(client, session_id, opts \\ []), to: Sessions, as: :delete
+
+  @doc """
+  Lists agent session artifacts
+  (`GET /agents/sessions/{session_id}/artifacts`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_artifacts/3`.
+  """
+  @spec list_agent_session_artifacts(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_agent_session_artifacts(client, session_id, opts \\ []),
+    to: Sessions,
+    as: :list_artifacts
+
+  @doc """
+  Retrieves an agent session artifact
+  (`GET /agents/sessions/{session_id}/artifacts/{artifact_id}`).
+
+  See `ExOpenAI.Agents.Sessions.retrieve_artifact/4`.
+  """
+  @spec retrieve_agent_session_artifact(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_agent_session_artifact(client, session_id, artifact_id, opts \\ []),
+    to: Sessions,
+    as: :retrieve_artifact
+
+  @doc """
+  Deletes an agent session artifact
+  (`DELETE /agents/sessions/{session_id}/artifacts/{artifact_id}`).
+
+  See `ExOpenAI.Agents.Sessions.delete_artifact/4`.
+  """
+  @spec delete_agent_session_artifact(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_agent_session_artifact(client, session_id, artifact_id, opts \\ []),
+    to: Sessions,
+    as: :delete_artifact
+
+  @doc """
+  Retrieves an agent session artifact's content
+  (`GET /agents/sessions/{session_id}/artifacts/{artifact_id}/content`);
+  raw bytes come back undecoded.
+
+  See `ExOpenAI.Agents.Sessions.artifact_content/4`.
+  """
+  @spec retrieve_agent_session_artifact_content(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) ::
+          Client.response()
+  defdelegate retrieve_agent_session_artifact_content(
+                client,
+                session_id,
+                artifact_id,
+                opts \\ []
+              ),
+              to: Sessions,
+              as: :artifact_content
+
+  @doc """
+  Streams agent session events
+  (`GET /agents/sessions/{session_id}/events`); pass `callback:` for SSE
+  delivery as events arrive, or omit it for the buffered event list.
+
+  See `ExOpenAI.Agents.Sessions.list_events/3`.
+  """
+  @spec list_agent_session_events(Client.client(), String.t(), keyword()) ::
+          {:ok, term()} | :ok | {:error, term()}
+  defdelegate list_agent_session_events(client, session_id, opts \\ []),
+    to: Sessions,
+    as: :list_events
+
+  @doc """
+  Creates agent session input events
+  (`POST /agents/sessions/{session_id}/events`); `params` carries the
+  events. Pass `idempotency_key:` to send an `Idempotency-Key` header
+  (only sent when provided).
+
+  See `ExOpenAI.Agents.Sessions.create_events/4`.
+  """
+  @spec create_agent_session_events(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_agent_session_events(client, session_id, params, opts \\ []),
+    to: Sessions,
+    as: :create_events
+
+  @doc """
+  Lists agent session items
+  (`GET /agents/sessions/{session_id}/items`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_items/3`.
+  """
+  @spec list_agent_session_items(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_agent_session_items(client, session_id, opts \\ []),
+    to: Sessions,
+    as: :list_items
+
+  @doc """
+  Lists outcome evaluations
+  (`GET /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations`);
+  query parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_outcome_evaluations/4`.
+  """
+  @spec list_agent_session_outcome_evaluations(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_agent_session_outcome_evaluations(client, session_id, outcome_id, opts \\ []),
+    to: Sessions,
+    as: :list_outcome_evaluations
+
+  @doc """
+  Gets an outcome evaluation
+  (`GET /agents/sessions/{session_id}/outcomes/{outcome_id}/evaluations/{evaluation_id}`).
+
+  See `ExOpenAI.Agents.Sessions.get_outcome_evaluation/5`.
+  """
+  @spec get_agent_session_outcome_evaluation(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate get_agent_session_outcome_evaluation(
+                client,
+                session_id,
+                outcome_id,
+                evaluation_id,
+                opts \\ []
+              ),
+              to: Sessions,
+              as: :get_outcome_evaluation
+
+  @doc """
+  Lists agent session traces
+  (`GET /agents/sessions/{session_id}/traces`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_traces/3`.
+  """
+  @spec list_agent_session_traces(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_agent_session_traces(client, session_id, opts \\ []),
+    to: Sessions,
+    as: :list_traces
+
+  @doc """
+  Lists agent session turns
+  (`GET /agents/sessions/{session_id}/turns`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_turns/3`.
+  """
+  @spec list_agent_session_turns(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_agent_session_turns(client, session_id, opts \\ []),
+    to: Sessions,
+    as: :list_turns
+
+  @doc """
+  Retrieves an agent session turn
+  (`GET /agents/sessions/{session_id}/turns/{turn_id}`).
+
+  See `ExOpenAI.Agents.Sessions.retrieve_turn/4`.
+  """
+  @spec retrieve_agent_session_turn(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_agent_session_turn(client, session_id, turn_id, opts \\ []),
+    to: Sessions,
+    as: :retrieve_turn
+
+  @doc """
+  Lists agent session turn items
+  (`GET /agents/sessions/{session_id}/turns/{turn_id}/items`); query
+  parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_turn_items/4`.
+  """
+  @spec list_agent_session_turn_items(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_agent_session_turn_items(client, session_id, turn_id, opts \\ []),
+    to: Sessions,
+    as: :list_turn_items
+
+  @doc """
+  Lists session subagents
+  (`GET /agents/sessions/{session_id}/subagents`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_subagents/3`.
+  """
+  @spec list_agent_session_subagents(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_agent_session_subagents(client, session_id, opts \\ []),
+    to: Sessions,
+    as: :list_subagents
+
+  @doc """
+  Retrieves a session subagent
+  (`GET /agents/sessions/{session_id}/subagents/{subagent_id}`).
+
+  See `ExOpenAI.Agents.Sessions.retrieve_subagent/4`.
+  """
+  @spec retrieve_agent_session_subagent(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_agent_session_subagent(client, session_id, subagent_id, opts \\ []),
+    to: Sessions,
+    as: :retrieve_subagent
+
+  @doc """
+  Lists subagent items
+  (`GET /agents/sessions/{session_id}/subagents/{subagent_id}/items`);
+  query parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_subagent_items/4`.
+  """
+  @spec list_agent_session_subagent_items(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate list_agent_session_subagent_items(client, session_id, subagent_id, opts \\ []),
+    to: Sessions,
+    as: :list_subagent_items
+
+  @doc """
+  Lists subagent turns
+  (`GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns`);
+  query parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_subagent_turns/4`.
+  """
+  @spec list_agent_session_subagent_turns(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate list_agent_session_subagent_turns(client, session_id, subagent_id, opts \\ []),
+    to: Sessions,
+    as: :list_subagent_turns
+
+  @doc """
+  Retrieves a subagent turn
+  (`GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}`).
+
+  See `ExOpenAI.Agents.Sessions.retrieve_subagent_turn/5`.
+  """
+  @spec retrieve_agent_session_subagent_turn(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate retrieve_agent_session_subagent_turn(
+                client,
+                session_id,
+                subagent_id,
+                turn_id,
+                opts \\ []
+              ),
+              to: Sessions,
+              as: :retrieve_subagent_turn
+
+  @doc """
+  Lists subagent turn items
+  (`GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items`);
+  query parameters pass through `params:`.
+
+  See `ExOpenAI.Agents.Sessions.list_subagent_turn_items/5`.
+  """
+  @spec list_agent_session_subagent_turn_items(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate list_agent_session_subagent_turn_items(
+                client,
+                session_id,
+                subagent_id,
+                turn_id,
+                opts \\ []
+              ),
+              to: Sessions,
+              as: :list_subagent_turn_items
 end
