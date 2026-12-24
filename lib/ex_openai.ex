@@ -8,7 +8,8 @@ defmodule ExOpenAI do
   [`ex_grok`](https://github.com/drdray1/ex_grok).
 
   This is the initial scaffold. Endpoint modules are added phase by phase
-  (see the README roadmap), and each phase adds its top-level delegates here.
+  (see the README roadmap), and each phase adds its top-level delegates
+  here; the Responses API (`ExOpenAI.Responses`, Phase 1) is implemented.
 
   ## Usage
 
@@ -37,7 +38,7 @@ defmodule ExOpenAI do
 
   @version Mix.Project.config()[:version]
 
-  alias ExOpenAI.Client
+  alias ExOpenAI.{Client, Responses}
 
   @doc """
   Returns the library version.
@@ -128,5 +129,104 @@ defmodule ExOpenAI do
   @spec delete(Client.client(), String.t(), keyword()) :: Client.response()
   def delete(client, path, opts \\ []) do
     Client.delete(client, path, opts)
+  end
+
+  # ---------------------------------------------------------------------------
+  # Responses API (/responses) — see ExOpenAI.Responses
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a model response via the Responses API (`POST /responses`).
+
+  See `ExOpenAI.Responses.create/3`.
+  """
+  @spec create_response(Client.client(), map(), keyword()) :: Client.response()
+  def create_response(client, params, opts \\ []) do
+    Responses.create(client, params, opts)
+  end
+
+  @doc """
+  Streams a response via the Responses API, invoking `callback` per SSE
+  event (`POST /responses` with `"stream" => true`).
+
+  See `ExOpenAI.Responses.stream/4`.
+  """
+  @spec stream_response(Client.client(), map(), (map() -> any()), keyword()) ::
+          :ok | {:error, term()}
+  def stream_response(client, params, callback, opts \\ []) do
+    Responses.stream(client, params, callback, opts)
+  end
+
+  @doc """
+  Retrieves a model response (`GET /responses/{response_id}`).
+
+  See `ExOpenAI.Responses.retrieve/3`.
+  """
+  @spec get_response(Client.client(), String.t(), keyword()) ::
+          {:ok, term()} | :ok | {:error, term()}
+  def get_response(client, response_id, opts \\ []) do
+    Responses.retrieve(client, response_id, opts)
+  end
+
+  @doc """
+  Deletes a response (`DELETE /responses/{response_id}`).
+
+  See `ExOpenAI.Responses.delete/3`.
+  """
+  @spec delete_response(Client.client(), String.t(), keyword()) :: Client.response()
+  def delete_response(client, response_id, opts \\ []) do
+    Responses.delete(client, response_id, opts)
+  end
+
+  @doc """
+  Cancels an in-progress response (`POST /responses/{response_id}/cancel`).
+
+  See `ExOpenAI.Responses.cancel/3`.
+  """
+  @spec cancel_response(Client.client(), String.t(), keyword()) :: Client.response()
+  def cancel_response(client, response_id, opts \\ []) do
+    Responses.cancel(client, response_id, opts)
+  end
+
+  @doc """
+  Lists the input items of a response
+  (`GET /responses/{response_id}/input_items`).
+
+  See `ExOpenAI.Responses.list_input_items/3`.
+  """
+  @spec list_input_items(Client.client(), String.t(), keyword()) :: Client.response()
+  def list_input_items(client, response_id, opts \\ []) do
+    Responses.list_input_items(client, response_id, opts)
+  end
+
+  @doc """
+  Gets input token counts without running the model
+  (`POST /responses/input_tokens`).
+
+  See `ExOpenAI.Responses.input_tokens/3`.
+  """
+  @spec input_tokens(Client.client(), map(), keyword()) :: Client.response()
+  def input_tokens(client, params, opts \\ []) do
+    Responses.input_tokens(client, params, opts)
+  end
+
+  @doc """
+  Compacts a conversation (`POST /responses/compact`).
+
+  See `ExOpenAI.Responses.compact/3`.
+  """
+  @spec compact_response(Client.client(), map(), keyword()) :: Client.response()
+  def compact_response(client, params, opts \\ []) do
+    Responses.compact(client, params, opts)
+  end
+
+  @doc """
+  Extracts the concatenated output text from a Responses API response.
+
+  See `ExOpenAI.Responses.extract_output_text/1`.
+  """
+  @spec extract_output_text(map()) :: String.t() | nil
+  def extract_output_text(response) do
+    Responses.extract_output_text(response)
   end
 end

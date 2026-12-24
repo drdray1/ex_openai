@@ -67,7 +67,7 @@ defmodule ExOpenAI.MixProject do
   defp docs do
     [
       main: "ExOpenAI",
-      extras: ["README.md", "CHANGELOG.md", "docs/openapi-surface.md"],
+      extras: ["README.md", "CHANGELOG.md", "LICENSE", "docs/openapi-surface.md"],
       groups_for_modules: [
         "REST API": [
           ExOpenAI.Responses,
