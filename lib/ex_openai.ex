@@ -19,9 +19,11 @@ defmodule ExOpenAI do
   (`ExOpenAI.Realtime`, `ExOpenAI.Realtime.Connection`), the agent
   Live API (`ExOpenAI.Live`), Webhooks (`ExOpenAI.Webhooks`), the
   Agents API (`ExOpenAI.Agents` and the `ExOpenAI.Agents.*`
-  sub-modules), and Containers, Skills, ChatKit, and Vaults
+  sub-modules), Containers, Skills, ChatKit, Vaults
   (`ExOpenAI.Containers`, `ExOpenAI.Skills`, `ExOpenAI.ChatKit`,
-  `ExOpenAI.Vaults`) are implemented.
+  `ExOpenAI.Vaults`), organization & project administration
+  (`ExOpenAI.Admin` and the `ExOpenAI.Admin.*` sub-modules), and
+  Safety (`ExOpenAI.Safety`) are implemented.
 
   ## Usage
 
@@ -69,6 +71,7 @@ defmodule ExOpenAI do
   @version Mix.Project.config()[:version]
 
   alias ExOpenAI.{
+    Admin,
     Agents,
     Agents.Automations,
     Agents.Environments,
@@ -90,6 +93,7 @@ defmodule ExOpenAI do
     Moderations,
     Realtime,
     Responses,
+    Safety,
     Skills,
     Uploads,
     Vaults,
@@ -2750,4 +2754,2143 @@ defmodule ExOpenAI do
   defdelegate delete_vault_credential(client, vault_id, credential_id, opts \\ []),
     to: Vaults,
     as: :delete_credential
+
+  # ---------------------------------------------------------------------------
+  # Organization administration (/organization) — see ExOpenAI.Admin
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Gets the organization profile (`GET /organization`).
+
+  See `ExOpenAI.Admin.get_organization/2`.
+  """
+  @spec get_organization(Client.client(), keyword()) :: Client.response()
+  defdelegate get_organization(client, opts \\ []), to: Admin
+
+  @doc """
+  Updates the organization profile (`POST /organization`); `params`
+  carries the fields to change ("title").
+
+  See `ExOpenAI.Admin.update_organization/3`.
+  """
+  @spec update_organization(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate update_organization(client, params, opts \\ []), to: Admin
+
+  # ---------------------------------------------------------------------------
+  # Admin & project API keys (/organization/admin_api_keys,
+  # /organization/projects/{project_id}/api_keys) — see ExOpenAI.Admin.ApiKeys
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists all organization and project API keys
+  (`GET /organization/admin_api_keys`).
+
+  See `ExOpenAI.Admin.ApiKeys.list/2`.
+  """
+  @spec list_admin_api_keys(Client.client(), keyword()) :: Client.response()
+  defdelegate list_admin_api_keys(client, opts \\ []), to: Admin.ApiKeys, as: :list
+
+  @doc """
+  Creates an admin API key (`POST /organization/admin_api_keys`);
+  `params` carries the key fields ("name").
+
+  See `ExOpenAI.Admin.ApiKeys.create/3`.
+  """
+  @spec create_admin_api_key(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_admin_api_key(client, params, opts \\ []), to: Admin.ApiKeys, as: :create
+
+  @doc """
+  Retrieves an admin API key
+  (`GET /organization/admin_api_keys/{key_id}`).
+
+  See `ExOpenAI.Admin.ApiKeys.retrieve/3`.
+  """
+  @spec retrieve_admin_api_key(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_admin_api_key(client, key_id, opts \\ []),
+    to: Admin.ApiKeys,
+    as: :retrieve
+
+  @doc """
+  Deletes an admin API key
+  (`DELETE /organization/admin_api_keys/{key_id}`).
+
+  See `ExOpenAI.Admin.ApiKeys.delete/3`.
+  """
+  @spec delete_admin_api_key(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_admin_api_key(client, key_id, opts \\ []), to: Admin.ApiKeys, as: :delete
+
+  @doc """
+  Lists a project's API keys
+  (`GET /organization/projects/{project_id}/api_keys`).
+
+  See `ExOpenAI.Admin.ApiKeys.list_project_api_keys/3`.
+  """
+  @spec list_project_api_keys(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_api_keys(client, project_id, opts \\ []), to: Admin.ApiKeys
+
+  @doc """
+  Retrieves a project API key
+  (`GET /organization/projects/{project_id}/api_keys/{api_key_id}`).
+
+  See `ExOpenAI.Admin.ApiKeys.retrieve_project_api_key/4`.
+  """
+  @spec retrieve_project_api_key(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_project_api_key(client, project_id, api_key_id, opts \\ []),
+    to: Admin.ApiKeys
+
+  @doc """
+  Updates a project API key
+  (`POST /organization/projects/{project_id}/api_keys/{api_key_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.ApiKeys.update_project_api_key/5`.
+  """
+  @spec update_project_api_key(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_api_key(client, project_id, api_key_id, params, opts \\ []),
+    to: Admin.ApiKeys
+
+  @doc """
+  Deletes a project API key
+  (`DELETE /organization/projects/{project_id}/api_keys/{api_key_id}`).
+
+  See `ExOpenAI.Admin.ApiKeys.delete_project_api_key/4`.
+  """
+  @spec delete_project_api_key(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_project_api_key(client, project_id, api_key_id, opts \\ []),
+    to: Admin.ApiKeys
+
+  # ---------------------------------------------------------------------------
+  # Audit logs (/organization/audit_logs) — see ExOpenAI.Admin.AuditLogs
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists audit logs (`GET /organization/audit_logs`).
+
+  See `ExOpenAI.Admin.AuditLogs.list/2`.
+  """
+  @spec list_audit_logs(Client.client(), keyword()) :: Client.response()
+  defdelegate list_audit_logs(client, opts \\ []), to: Admin.AuditLogs, as: :list
+
+  # ---------------------------------------------------------------------------
+  # Certificates (/organization/certificates,
+  # /organization/projects/{project_id}/certificates) — see
+  # ExOpenAI.Admin.Certificates
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists organization certificates (`GET /organization/certificates`).
+
+  See `ExOpenAI.Admin.Certificates.list/2`.
+  """
+  @spec list_organization_certificates(Client.client(), keyword()) :: Client.response()
+  defdelegate list_organization_certificates(client, opts \\ []),
+    to: Admin.Certificates,
+    as: :list
+
+  @doc """
+  Uploads a certificate (`POST /organization/certificates`); `params`
+  carries the certificate fields.
+
+  See `ExOpenAI.Admin.Certificates.upload/3`.
+  """
+  @spec upload_certificate(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate upload_certificate(client, params, opts \\ []), to: Admin.Certificates, as: :upload
+
+  @doc """
+  Activates certificates for the organization
+  (`POST /organization/certificates/activate`); `params` carries the
+  certificate ids to activate.
+
+  See `ExOpenAI.Admin.Certificates.activate/3`.
+  """
+  @spec activate_organization_certificates(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate activate_organization_certificates(client, params, opts \\ []),
+    to: Admin.Certificates,
+    as: :activate
+
+  @doc """
+  Deactivates certificates for the organization
+  (`POST /organization/certificates/deactivate`); `params` carries the
+  certificate ids to deactivate.
+
+  See `ExOpenAI.Admin.Certificates.deactivate/3`.
+  """
+  @spec deactivate_organization_certificates(Client.client(), map(), keyword()) ::
+          Client.response()
+  defdelegate deactivate_organization_certificates(client, params, opts \\ []),
+    to: Admin.Certificates,
+    as: :deactivate
+
+  @doc """
+  Retrieves a certificate
+  (`GET /organization/certificates/{certificate_id}`).
+
+  See `ExOpenAI.Admin.Certificates.retrieve/3`.
+  """
+  @spec retrieve_certificate(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_certificate(client, certificate_id, opts \\ []),
+    to: Admin.Certificates,
+    as: :retrieve
+
+  @doc """
+  Modifies a certificate
+  (`POST /organization/certificates/{certificate_id}`); `params` carries
+  the fields to change.
+
+  See `ExOpenAI.Admin.Certificates.update/4`.
+  """
+  @spec update_certificate(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_certificate(client, certificate_id, params, opts \\ []),
+    to: Admin.Certificates,
+    as: :update
+
+  @doc """
+  Deletes a certificate
+  (`DELETE /organization/certificates/{certificate_id}`).
+
+  See `ExOpenAI.Admin.Certificates.delete/3`.
+  """
+  @spec delete_certificate(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_certificate(client, certificate_id, opts \\ []),
+    to: Admin.Certificates,
+    as: :delete
+
+  @doc """
+  Lists a project's certificates
+  (`GET /organization/projects/{project_id}/certificates`).
+
+  See `ExOpenAI.Admin.Certificates.list_project_certificates/3`.
+  """
+  @spec list_project_certificates(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_certificates(client, project_id, opts \\ []), to: Admin.Certificates
+
+  @doc """
+  Activates certificates for a project
+  (`POST /organization/projects/{project_id}/certificates/activate`);
+  `params` carries the certificate ids to activate.
+
+  See `ExOpenAI.Admin.Certificates.activate_project_certificates/4`.
+  """
+  @spec activate_project_certificates(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate activate_project_certificates(client, project_id, params, opts \\ []),
+    to: Admin.Certificates
+
+  @doc """
+  Deactivates certificates for a project
+  (`POST /organization/projects/{project_id}/certificates/deactivate`);
+  `params` carries the certificate ids to deactivate.
+
+  See `ExOpenAI.Admin.Certificates.deactivate_project_certificates/4`.
+  """
+  @spec deactivate_project_certificates(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate deactivate_project_certificates(client, project_id, params, opts \\ []),
+    to: Admin.Certificates
+
+  # ---------------------------------------------------------------------------
+  # Data retention (/organization/data_retention,
+  # /organization/projects/{project_id}/data_retention) — see
+  # ExOpenAI.Admin.DataRetention
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Retrieves the organization data retention settings
+  (`GET /organization/data_retention`).
+
+  See `ExOpenAI.Admin.DataRetention.get/2`.
+  """
+  @spec get_organization_data_retention(Client.client(), keyword()) :: Client.response()
+  defdelegate get_organization_data_retention(client, opts \\ []),
+    to: Admin.DataRetention,
+    as: :get
+
+  @doc """
+  Updates the organization data retention settings
+  (`POST /organization/data_retention`); `params` carries the retention
+  settings.
+
+  See `ExOpenAI.Admin.DataRetention.update/3`.
+  """
+  @spec update_organization_data_retention(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate update_organization_data_retention(client, params, opts \\ []),
+    to: Admin.DataRetention,
+    as: :update
+
+  @doc """
+  Retrieves a project's data retention settings
+  (`GET /organization/projects/{project_id}/data_retention`).
+
+  See `ExOpenAI.Admin.DataRetention.get_project/3`.
+  """
+  @spec get_project_data_retention(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_project_data_retention(client, project_id, opts \\ []),
+    to: Admin.DataRetention,
+    as: :get_project
+
+  @doc """
+  Updates a project's data retention settings
+  (`POST /organization/projects/{project_id}/data_retention`); `params`
+  carries the retention settings.
+
+  See `ExOpenAI.Admin.DataRetention.update_project/4`.
+  """
+  @spec update_project_data_retention(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_data_retention(client, project_id, params, opts \\ []),
+    to: Admin.DataRetention,
+    as: :update_project
+
+  # ---------------------------------------------------------------------------
+  # External keys (/organization/external_keys) — see ExOpenAI.Admin.ExternalKeys
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Adds an external key config for the organization
+  (`POST /organization/external_keys`); `params` carries the config.
+
+  See `ExOpenAI.Admin.ExternalKeys.create/3`.
+  """
+  @spec create_external_key(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_external_key(client, params, opts \\ []), to: Admin.ExternalKeys, as: :create
+
+  @doc """
+  Lists the external key configs registered on the organization
+  (`GET /organization/external_keys`).
+
+  See `ExOpenAI.Admin.ExternalKeys.list/2`.
+  """
+  @spec list_external_keys(Client.client(), keyword()) :: Client.response()
+  defdelegate list_external_keys(client, opts \\ []), to: Admin.ExternalKeys, as: :list
+
+  @doc """
+  Retrieves an external key registration
+  (`GET /organization/external_keys/{external_key_id}`).
+
+  See `ExOpenAI.Admin.ExternalKeys.retrieve/3`.
+  """
+  @spec retrieve_external_key(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_external_key(client, external_key_id, opts \\ []),
+    to: Admin.ExternalKeys,
+    as: :retrieve
+
+  @doc """
+  Deletes an external key config for the organization
+  (`DELETE /organization/external_keys/{external_key_id}`).
+
+  See `ExOpenAI.Admin.ExternalKeys.delete/3`.
+  """
+  @spec delete_external_key(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_external_key(client, external_key_id, opts \\ []),
+    to: Admin.ExternalKeys,
+    as: :delete
+
+  @doc """
+  Validates an external key config for the organization
+  (`POST /organization/external_keys/{external_key_id}/validate`).
+
+  See `ExOpenAI.Admin.ExternalKeys.validate/3`.
+  """
+  @spec validate_external_key(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate validate_external_key(client, external_key_id, opts \\ []),
+    to: Admin.ExternalKeys,
+    as: :validate
+
+  # ---------------------------------------------------------------------------
+  # External storage (/organization/external_storage) — see
+  # ExOpenAI.Admin.ExternalStorage
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists external storage configurations
+  (`GET /organization/external_storage`).
+
+  See `ExOpenAI.Admin.ExternalStorage.list/2`.
+  """
+  @spec list_external_storage_configurations(Client.client(), keyword()) :: Client.response()
+  defdelegate list_external_storage_configurations(client, opts \\ []),
+    to: Admin.ExternalStorage,
+    as: :list
+
+  @doc """
+  Creates an external storage configuration
+  (`POST /organization/external_storage`); `params` carries the
+  configuration.
+
+  See `ExOpenAI.Admin.ExternalStorage.create/3`.
+  """
+  @spec create_external_storage_configuration(Client.client(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_external_storage_configuration(client, params, opts \\ []),
+    to: Admin.ExternalStorage,
+    as: :create
+
+  @doc """
+  Retrieves an external storage configuration
+  (`GET /organization/external_storage/{external_storage_id}`).
+
+  See `ExOpenAI.Admin.ExternalStorage.retrieve/3`.
+  """
+  @spec retrieve_external_storage_configuration(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_external_storage_configuration(client, external_storage_id, opts \\ []),
+    to: Admin.ExternalStorage,
+    as: :retrieve
+
+  @doc """
+  Deletes an external storage configuration
+  (`DELETE /organization/external_storage/{external_storage_id}`).
+
+  See `ExOpenAI.Admin.ExternalStorage.delete/3`.
+  """
+  @spec delete_external_storage_configuration(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_external_storage_configuration(client, external_storage_id, opts \\ []),
+    to: Admin.ExternalStorage,
+    as: :delete
+
+  @doc """
+  Validates an external storage configuration
+  (`POST /organization/external_storage/{external_storage_id}/validate`).
+
+  See `ExOpenAI.Admin.ExternalStorage.validate/3`.
+  """
+  @spec validate_external_storage_configuration(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate validate_external_storage_configuration(
+                client,
+                external_storage_id,
+                opts \\ []
+              ),
+              to: Admin.ExternalStorage,
+              as: :validate
+
+  # ---------------------------------------------------------------------------
+  # Groups (/organization/groups, project groups and assignments) — see
+  # ExOpenAI.Admin.Groups
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's groups (`GET /organization/groups`).
+
+  See `ExOpenAI.Admin.Groups.list/2`.
+  """
+  @spec list_groups(Client.client(), keyword()) :: Client.response()
+  defdelegate list_groups(client, opts \\ []), to: Admin.Groups, as: :list
+
+  @doc """
+  Creates a group (`POST /organization/groups`); `params` carries the
+  group fields ("name").
+
+  See `ExOpenAI.Admin.Groups.create/3`.
+  """
+  @spec create_group(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_group(client, params, opts \\ []), to: Admin.Groups, as: :create
+
+  @doc """
+  Retrieves a group (`GET /organization/groups/{group_id}`).
+
+  See `ExOpenAI.Admin.Groups.retrieve/3`.
+  """
+  @spec retrieve_group(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_group(client, group_id, opts \\ []), to: Admin.Groups, as: :retrieve
+
+  @doc """
+  Updates a group (`POST /organization/groups/{group_id}`); `params`
+  carries the fields to change.
+
+  See `ExOpenAI.Admin.Groups.update/4`.
+  """
+  @spec update_group(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_group(client, group_id, params, opts \\ []), to: Admin.Groups, as: :update
+
+  @doc """
+  Deletes a group (`DELETE /organization/groups/{group_id}`).
+
+  See `ExOpenAI.Admin.Groups.delete/3`.
+  """
+  @spec delete_group(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_group(client, group_id, opts \\ []), to: Admin.Groups, as: :delete
+
+  @doc """
+  Lists a group's organization role assignments
+  (`GET /organization/groups/{group_id}/roles`).
+
+  See `ExOpenAI.Admin.Groups.list_role_assignments/3`.
+  """
+  @spec list_group_role_assignments(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_group_role_assignments(client, group_id, opts \\ []),
+    to: Admin.Groups,
+    as: :list_role_assignments
+
+  @doc """
+  Assigns an organization role to a group
+  (`POST /organization/groups/{group_id}/roles`); `params` carries the
+  assignment fields.
+
+  See `ExOpenAI.Admin.Groups.assign_role/4`.
+  """
+  @spec assign_group_role(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate assign_group_role(client, group_id, params, opts \\ []),
+    to: Admin.Groups,
+    as: :assign_role
+
+  @doc """
+  Retrieves a group's organization role
+  (`GET /organization/groups/{group_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Groups.retrieve_role/4`.
+  """
+  @spec retrieve_group_role(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_group_role(client, group_id, role_id, opts \\ []),
+    to: Admin.Groups,
+    as: :retrieve_role
+
+  @doc """
+  Unassigns an organization role from a group
+  (`DELETE /organization/groups/{group_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Groups.unassign_role/4`.
+  """
+  @spec unassign_group_role(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate unassign_group_role(client, group_id, role_id, opts \\ []),
+    to: Admin.Groups,
+    as: :unassign_role
+
+  @doc """
+  Lists a group's users (`GET /organization/groups/{group_id}/users`).
+
+  See `ExOpenAI.Admin.Groups.list_users/3`.
+  """
+  @spec list_group_users(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_group_users(client, group_id, opts \\ []),
+    to: Admin.Groups,
+    as: :list_users
+
+  @doc """
+  Adds a user to a group
+  (`POST /organization/groups/{group_id}/users`); `params` carries the
+  membership fields.
+
+  See `ExOpenAI.Admin.Groups.add_user/4`.
+  """
+  @spec add_group_user(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate add_group_user(client, group_id, params, opts \\ []),
+    to: Admin.Groups,
+    as: :add_user
+
+  @doc """
+  Retrieves a group's user
+  (`GET /organization/groups/{group_id}/users/{user_id}`).
+
+  See `ExOpenAI.Admin.Groups.retrieve_user/4`.
+  """
+  @spec retrieve_group_user(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_group_user(client, group_id, user_id, opts \\ []),
+    to: Admin.Groups,
+    as: :retrieve_user
+
+  @doc """
+  Removes a user from a group
+  (`DELETE /organization/groups/{group_id}/users/{user_id}`).
+
+  See `ExOpenAI.Admin.Groups.remove_user/4`.
+  """
+  @spec remove_group_user(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate remove_group_user(client, group_id, user_id, opts \\ []),
+    to: Admin.Groups,
+    as: :remove_user
+
+  @doc """
+  Lists a project's groups
+  (`GET /organization/projects/{project_id}/groups`).
+
+  See `ExOpenAI.Admin.Groups.list_project_groups/3`.
+  """
+  @spec list_project_groups(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_groups(client, project_id, opts \\ []), to: Admin.Groups
+
+  @doc """
+  Adds a group to a project
+  (`POST /organization/projects/{project_id}/groups`); `params` carries
+  the association fields.
+
+  See `ExOpenAI.Admin.Groups.add_project_group/4`.
+  """
+  @spec add_project_group(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate add_project_group(client, project_id, params, opts \\ []), to: Admin.Groups
+
+  @doc """
+  Retrieves a project group
+  (`GET /organization/projects/{project_id}/groups/{group_id}`).
+
+  See `ExOpenAI.Admin.Groups.retrieve_project_group/4`.
+  """
+  @spec retrieve_project_group(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_project_group(client, project_id, group_id, opts \\ []), to: Admin.Groups
+
+  @doc """
+  Removes a group from a project
+  (`DELETE /organization/projects/{project_id}/groups/{group_id}`).
+
+  See `ExOpenAI.Admin.Groups.remove_project_group/4`.
+  """
+  @spec remove_project_group(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate remove_project_group(client, project_id, group_id, opts \\ []), to: Admin.Groups
+
+  @doc """
+  Lists a project group's role assignments
+  (`GET /projects/{project_id}/groups/{group_id}/roles`).
+
+  See `ExOpenAI.Admin.Groups.list_project_group_role_assignments/4`.
+  """
+  @spec list_project_group_role_assignments(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate list_project_group_role_assignments(client, project_id, group_id, opts \\ []),
+    to: Admin.Groups
+
+  @doc """
+  Assigns a project role to a group
+  (`POST /projects/{project_id}/groups/{group_id}/roles`); `params`
+  carries the assignment fields.
+
+  See `ExOpenAI.Admin.Groups.assign_project_group_role/5`.
+  """
+  @spec assign_project_group_role(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate assign_project_group_role(client, project_id, group_id, params, opts \\ []),
+    to: Admin.Groups
+
+  @doc """
+  Retrieves a project group role
+  (`GET /projects/{project_id}/groups/{group_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Groups.retrieve_project_group_role/5`.
+  """
+  @spec retrieve_project_group_role(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate retrieve_project_group_role(
+                client,
+                project_id,
+                group_id,
+                role_id,
+                opts \\ []
+              ),
+              to: Admin.Groups
+
+  @doc """
+  Unassigns a project role from a group
+  (`DELETE /projects/{project_id}/groups/{group_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Groups.unassign_project_group_role/5`.
+  """
+  @spec unassign_project_group_role(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate unassign_project_group_role(
+                client,
+                project_id,
+                group_id,
+                role_id,
+                opts \\ []
+              ),
+              to: Admin.Groups
+
+  # ---------------------------------------------------------------------------
+  # Health alerts (/organization/health, project health) — see
+  # ExOpenAI.Admin.HealthAlerts
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Retrieves a health alert
+  (`GET /organization/health/alerts/{alert_id}`).
+
+  See `ExOpenAI.Admin.HealthAlerts.retrieve_health_alert/3`.
+  """
+  @spec retrieve_health_alert(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_health_alert(client, alert_id, opts \\ []), to: Admin.HealthAlerts
+
+  @doc """
+  Lists the organization's health alert rules
+  (`GET /organization/health/alert_rules`).
+
+  See `ExOpenAI.Admin.HealthAlerts.list_health_alert_rules/2`.
+  """
+  @spec list_health_alert_rules(Client.client(), keyword()) :: Client.response()
+  defdelegate list_health_alert_rules(client, opts \\ []), to: Admin.HealthAlerts
+
+  @doc """
+  Creates a health alert rule
+  (`POST /organization/health/alert_rules`); `params` carries the rule.
+
+  See `ExOpenAI.Admin.HealthAlerts.create_health_alert_rule/3`.
+  """
+  @spec create_health_alert_rule(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_health_alert_rule(client, params, opts \\ []), to: Admin.HealthAlerts
+
+  @doc """
+  Retrieves a health alert rule
+  (`GET /organization/health/alert_rules/{alert_rule_id}`).
+
+  See `ExOpenAI.Admin.HealthAlerts.retrieve_health_alert_rule/3`.
+  """
+  @spec retrieve_health_alert_rule(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_health_alert_rule(client, alert_rule_id, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Updates a health alert rule
+  (`POST /organization/health/alert_rules/{alert_rule_id}`); `params`
+  carries the fields to change.
+
+  See `ExOpenAI.Admin.HealthAlerts.update_health_alert_rule/4`.
+  """
+  @spec update_health_alert_rule(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_health_alert_rule(client, alert_rule_id, params, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Deletes a health alert rule
+  (`DELETE /organization/health/alert_rules/{alert_rule_id}`).
+
+  See `ExOpenAI.Admin.HealthAlerts.delete_health_alert_rule/3`.
+  """
+  @spec delete_health_alert_rule(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_health_alert_rule(client, alert_rule_id, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Retrieves a project health alert
+  (`GET /organization/projects/{project_id}/health/alerts/{alert_id}`).
+
+  See `ExOpenAI.Admin.HealthAlerts.retrieve_project_health_alert/4`.
+  """
+  @spec retrieve_project_health_alert(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_project_health_alert(client, project_id, alert_id, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Lists a project's health alert rules
+  (`GET /organization/projects/{project_id}/health/alert_rules`).
+
+  See `ExOpenAI.Admin.HealthAlerts.list_project_health_alert_rules/3`.
+  """
+  @spec list_project_health_alert_rules(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_project_health_alert_rules(client, project_id, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Creates a project health alert rule
+  (`POST /organization/projects/{project_id}/health/alert_rules`);
+  `params` carries the rule.
+
+  See `ExOpenAI.Admin.HealthAlerts.create_project_health_alert_rule/4`.
+  """
+  @spec create_project_health_alert_rule(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_project_health_alert_rule(client, project_id, params, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Retrieves a project health alert rule
+  (`GET /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}`).
+
+  See `ExOpenAI.Admin.HealthAlerts.retrieve_project_health_alert_rule/4`.
+  """
+  @spec retrieve_project_health_alert_rule(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate retrieve_project_health_alert_rule(client, project_id, alert_rule_id, opts \\ []),
+    to: Admin.HealthAlerts
+
+  @doc """
+  Updates a project health alert rule
+  (`POST /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.HealthAlerts.update_project_health_alert_rule/5`.
+  """
+  @spec update_project_health_alert_rule(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate update_project_health_alert_rule(
+                client,
+                project_id,
+                alert_rule_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.HealthAlerts
+
+  @doc """
+  Deletes a project health alert rule
+  (`DELETE /organization/projects/{project_id}/health/alert_rules/{alert_rule_id}`).
+
+  See `ExOpenAI.Admin.HealthAlerts.delete_project_health_alert_rule/4`.
+  """
+  @spec delete_project_health_alert_rule(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate delete_project_health_alert_rule(client, project_id, alert_rule_id, opts \\ []),
+    to: Admin.HealthAlerts
+
+  # ---------------------------------------------------------------------------
+  # Invites (/organization/invites) — see ExOpenAI.Admin.Invites
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists invites (`GET /organization/invites`).
+
+  See `ExOpenAI.Admin.Invites.list/2`.
+  """
+  @spec list_invites(Client.client(), keyword()) :: Client.response()
+  defdelegate list_invites(client, opts \\ []), to: Admin.Invites, as: :list
+
+  @doc """
+  Creates an invite (`POST /organization/invites`); `params` carries the
+  invite fields ("email").
+
+  See `ExOpenAI.Admin.Invites.create/3`.
+  """
+  @spec create_invite(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_invite(client, params, opts \\ []), to: Admin.Invites, as: :create
+
+  @doc """
+  Retrieves an invite (`GET /organization/invites/{invite_id}`).
+
+  See `ExOpenAI.Admin.Invites.retrieve/3`.
+  """
+  @spec retrieve_invite(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_invite(client, invite_id, opts \\ []), to: Admin.Invites, as: :retrieve
+
+  @doc """
+  Deletes an invite (`DELETE /organization/invites/{invite_id}`).
+
+  See `ExOpenAI.Admin.Invites.delete/3`.
+  """
+  @spec delete_invite(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_invite(client, invite_id, opts \\ []), to: Admin.Invites, as: :delete
+
+  # ---------------------------------------------------------------------------
+  # Project permissions (/organization/projects/{project_id}/
+  # hosted_tool_permissions, model_permissions, rate_limits) — see
+  # ExOpenAI.Admin.Permissions
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Retrieves a project's hosted tool permissions
+  (`GET /organization/projects/{project_id}/hosted_tool_permissions`).
+
+  See `ExOpenAI.Admin.Permissions.get_project_hosted_tool_permissions/3`.
+  """
+  @spec get_project_hosted_tool_permissions(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_project_hosted_tool_permissions(client, project_id, opts \\ []),
+    to: Admin.Permissions
+
+  @doc """
+  Modifies a project's hosted tool permissions
+  (`POST /organization/projects/{project_id}/hosted_tool_permissions`);
+  `params` carries the permissions to set.
+
+  See `ExOpenAI.Admin.Permissions.update_project_hosted_tool_permissions/4`.
+  """
+  @spec update_project_hosted_tool_permissions(
+          Client.client(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate update_project_hosted_tool_permissions(client, project_id, params, opts \\ []),
+    to: Admin.Permissions
+
+  @doc """
+  Retrieves a project's model permissions
+  (`GET /organization/projects/{project_id}/model_permissions`).
+
+  See `ExOpenAI.Admin.Permissions.get_project_model_permissions/3`.
+  """
+  @spec get_project_model_permissions(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_project_model_permissions(client, project_id, opts \\ []),
+    to: Admin.Permissions
+
+  @doc """
+  Modifies a project's model permissions
+  (`POST /organization/projects/{project_id}/model_permissions`);
+  `params` carries the permissions to set.
+
+  See `ExOpenAI.Admin.Permissions.update_project_model_permissions/4`.
+  """
+  @spec update_project_model_permissions(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_model_permissions(client, project_id, params, opts \\ []),
+    to: Admin.Permissions
+
+  @doc """
+  Deletes a project's model permissions
+  (`DELETE /organization/projects/{project_id}/model_permissions`).
+
+  See `ExOpenAI.Admin.Permissions.delete_project_model_permissions/3`.
+  """
+  @spec delete_project_model_permissions(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_project_model_permissions(client, project_id, opts \\ []),
+    to: Admin.Permissions
+
+  @doc """
+  Lists a project's rate limits
+  (`GET /organization/projects/{project_id}/rate_limits`).
+
+  See `ExOpenAI.Admin.Permissions.list_project_rate_limits/3`.
+  """
+  @spec list_project_rate_limits(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_rate_limits(client, project_id, opts \\ []), to: Admin.Permissions
+
+  @doc """
+  Modifies a project rate limit
+  (`POST /organization/projects/{project_id}/rate_limits/{rate_limit_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.Permissions.update_project_rate_limit/4`.
+  """
+  @spec update_project_rate_limit(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_rate_limit(client, project_id, rate_limit_id, params, opts \\ []),
+    to: Admin.Permissions
+
+  # ---------------------------------------------------------------------------
+  # Projects (/organization/projects) — see ExOpenAI.Admin.Projects
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's projects (`GET /organization/projects`).
+
+  See `ExOpenAI.Admin.Projects.list/2`.
+  """
+  @spec list_projects(Client.client(), keyword()) :: Client.response()
+  defdelegate list_projects(client, opts \\ []), to: Admin.Projects, as: :list
+
+  @doc """
+  Creates a project (`POST /organization/projects`); `params` carries
+  the project fields ("name").
+
+  See `ExOpenAI.Admin.Projects.create/3`.
+  """
+  @spec create_project(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_project(client, params, opts \\ []), to: Admin.Projects, as: :create
+
+  @doc """
+  Retrieves a project (`GET /organization/projects/{project_id}`).
+
+  See `ExOpenAI.Admin.Projects.retrieve/3`.
+  """
+  @spec retrieve_project(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_project(client, project_id, opts \\ []), to: Admin.Projects, as: :retrieve
+
+  @doc """
+  Modifies a project (`POST /organization/projects/{project_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.Projects.update/4`.
+  """
+  @spec update_project(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_project(client, project_id, params, opts \\ []),
+    to: Admin.Projects,
+    as: :update
+
+  @doc """
+  Archives a project
+  (`POST /organization/projects/{project_id}/archive`).
+
+  See `ExOpenAI.Admin.Projects.archive/3`.
+  """
+  @spec archive_project(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate archive_project(client, project_id, opts \\ []), to: Admin.Projects, as: :archive
+
+  # ---------------------------------------------------------------------------
+  # Roles (/organization/roles, /projects/{project_id}/roles) — see
+  # ExOpenAI.Admin.Roles
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's roles (`GET /organization/roles`).
+
+  See `ExOpenAI.Admin.Roles.list/2`.
+  """
+  @spec list_roles(Client.client(), keyword()) :: Client.response()
+  defdelegate list_roles(client, opts \\ []), to: Admin.Roles, as: :list
+
+  @doc """
+  Creates an organization role (`POST /organization/roles`); `params`
+  carries the role fields.
+
+  See `ExOpenAI.Admin.Roles.create/3`.
+  """
+  @spec create_role(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_role(client, params, opts \\ []), to: Admin.Roles, as: :create
+
+  @doc """
+  Retrieves an organization role (`GET /organization/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Roles.retrieve/3`.
+  """
+  @spec retrieve_role(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_role(client, role_id, opts \\ []), to: Admin.Roles, as: :retrieve
+
+  @doc """
+  Updates an organization role
+  (`POST /organization/roles/{role_id}`); `params` carries the fields to
+  change.
+
+  See `ExOpenAI.Admin.Roles.update/4`.
+  """
+  @spec update_role(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_role(client, role_id, params, opts \\ []), to: Admin.Roles, as: :update
+
+  @doc """
+  Deletes an organization role
+  (`DELETE /organization/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Roles.delete/3`.
+  """
+  @spec delete_role(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_role(client, role_id, opts \\ []), to: Admin.Roles, as: :delete
+
+  @doc """
+  Lists a project's roles (`GET /projects/{project_id}/roles`).
+
+  See `ExOpenAI.Admin.Roles.list_project_roles/3`.
+  """
+  @spec list_project_roles(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_roles(client, project_id, opts \\ []), to: Admin.Roles
+
+  @doc """
+  Creates a project role (`POST /projects/{project_id}/roles`); `params`
+  carries the role fields.
+
+  See `ExOpenAI.Admin.Roles.create_project_role/4`.
+  """
+  @spec create_project_role(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate create_project_role(client, project_id, params, opts \\ []), to: Admin.Roles
+
+  @doc """
+  Retrieves a project role (`GET /projects/{project_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Roles.retrieve_project_role/4`.
+  """
+  @spec retrieve_project_role(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_project_role(client, project_id, role_id, opts \\ []), to: Admin.Roles
+
+  @doc """
+  Updates a project role (`POST /projects/{project_id}/roles/{role_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.Roles.update_project_role/5`.
+  """
+  @spec update_project_role(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_role(client, project_id, role_id, params, opts \\ []),
+    to: Admin.Roles
+
+  @doc """
+  Deletes a project role (`DELETE /projects/{project_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Roles.delete_project_role/4`.
+  """
+  @spec delete_project_role(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_project_role(client, project_id, role_id, opts \\ []), to: Admin.Roles
+
+  # ---------------------------------------------------------------------------
+  # Service accounts (/organization/projects/{project_id}/service_accounts) —
+  # see ExOpenAI.Admin.ServiceAccounts
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists a project's service accounts
+  (`GET /organization/projects/{project_id}/service_accounts`).
+
+  See `ExOpenAI.Admin.ServiceAccounts.list_project_service_accounts/3`.
+  """
+  @spec list_project_service_accounts(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_project_service_accounts(client, project_id, opts \\ []),
+    to: Admin.ServiceAccounts
+
+  @doc """
+  Creates a project service account
+  (`POST /organization/projects/{project_id}/service_accounts`); `params`
+  carries the account fields.
+
+  See `ExOpenAI.Admin.ServiceAccounts.create_project_service_account/4`.
+  """
+  @spec create_project_service_account(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_project_service_account(client, project_id, params, opts \\ []),
+    to: Admin.ServiceAccounts
+
+  @doc """
+  Retrieves a project service account
+  (`GET /organization/projects/{project_id}/service_accounts/{service_account_id}`).
+
+  See `ExOpenAI.Admin.ServiceAccounts.retrieve_project_service_account/4`.
+  """
+  @spec retrieve_project_service_account(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate retrieve_project_service_account(
+                client,
+                project_id,
+                service_account_id,
+                opts \\ []
+              ),
+              to: Admin.ServiceAccounts
+
+  @doc """
+  Updates a project service account
+  (`POST /organization/projects/{project_id}/service_accounts/{service_account_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.ServiceAccounts.update_project_service_account/5`.
+  """
+  @spec update_project_service_account(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate update_project_service_account(
+                client,
+                project_id,
+                service_account_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.ServiceAccounts
+
+  @doc """
+  Deletes a project service account
+  (`DELETE /organization/projects/{project_id}/service_accounts/{service_account_id}`).
+
+  See `ExOpenAI.Admin.ServiceAccounts.delete_project_service_account/4`.
+  """
+  @spec delete_project_service_account(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate delete_project_service_account(client, project_id, service_account_id, opts \\ []),
+    to: Admin.ServiceAccounts
+
+  @doc """
+  Creates an API key for a project service account
+  (`POST /organization/projects/{project_id}/service_accounts/{service_account_id}/api_keys`);
+  `params` carries the key fields.
+
+  See `ExOpenAI.Admin.ServiceAccounts.create_service_account_api_key/5`.
+  """
+  @spec create_service_account_api_key(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate create_service_account_api_key(
+                client,
+                project_id,
+                service_account_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.ServiceAccounts
+
+  # ---------------------------------------------------------------------------
+  # Settings (/organization/service_tier_settings, api_key_settings,
+  # api_key_expiry_policy and project variants) — see ExOpenAI.Admin.Settings
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Retrieves the organization service tier settings
+  (`GET /organization/service_tier_settings`).
+
+  See `ExOpenAI.Admin.Settings.get_service_tier_settings/2`.
+  """
+  @spec get_service_tier_settings(Client.client(), keyword()) :: Client.response()
+  defdelegate get_service_tier_settings(client, opts \\ []), to: Admin.Settings
+
+  @doc """
+  Updates the organization service tier settings
+  (`POST /organization/service_tier_settings`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Admin.Settings.update_service_tier_settings/3`.
+  """
+  @spec update_service_tier_settings(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate update_service_tier_settings(client, params, opts \\ []), to: Admin.Settings
+
+  @doc """
+  Retrieves the organization API key settings
+  (`GET /organization/api_key_settings`).
+
+  See `ExOpenAI.Admin.Settings.get_api_key_settings/2`.
+  """
+  @spec get_api_key_settings(Client.client(), keyword()) :: Client.response()
+  defdelegate get_api_key_settings(client, opts \\ []), to: Admin.Settings
+
+  @doc """
+  Updates the organization API key settings
+  (`POST /organization/api_key_settings`); `params` carries the fields
+  to change.
+
+  See `ExOpenAI.Admin.Settings.update_api_key_settings/3`.
+  """
+  @spec update_api_key_settings(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate update_api_key_settings(client, params, opts \\ []), to: Admin.Settings
+
+  @doc """
+  Retrieves the organization API key expiry policy
+  (`GET /organization/api_key_expiry_policy`).
+
+  See `ExOpenAI.Admin.Settings.get_api_key_expiry_policy/2`.
+  """
+  @spec get_api_key_expiry_policy(Client.client(), keyword()) :: Client.response()
+  defdelegate get_api_key_expiry_policy(client, opts \\ []), to: Admin.Settings
+
+  @doc """
+  Retrieves a project's service tier settings
+  (`GET /organization/projects/{project_id}/service_tier_settings`).
+
+  See `ExOpenAI.Admin.Settings.get_project_service_tier_settings/3`.
+  """
+  @spec get_project_service_tier_settings(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_project_service_tier_settings(client, project_id, opts \\ []),
+    to: Admin.Settings
+
+  @doc """
+  Updates a project's service tier settings
+  (`POST /organization/projects/{project_id}/service_tier_settings`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.Settings.update_project_service_tier_settings/4`.
+  """
+  @spec update_project_service_tier_settings(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_service_tier_settings(client, project_id, params, opts \\ []),
+    to: Admin.Settings
+
+  @doc """
+  Retrieves a project's API key expiry policy
+  (`GET /organization/projects/{project_id}/api_key_expiry_policy`).
+
+  See `ExOpenAI.Admin.Settings.get_project_api_key_expiry_policy/3`.
+  """
+  @spec get_project_api_key_expiry_policy(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_project_api_key_expiry_policy(client, project_id, opts \\ []),
+    to: Admin.Settings
+
+  # ---------------------------------------------------------------------------
+  # Spend alerts (/organization/spend_alerts and project variants) — see
+  # ExOpenAI.Admin.SpendAlerts
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's spend alerts
+  (`GET /organization/spend_alerts`).
+
+  See `ExOpenAI.Admin.SpendAlerts.list_organization_spend_alerts/2`.
+  """
+  @spec list_organization_spend_alerts(Client.client(), keyword()) :: Client.response()
+  defdelegate list_organization_spend_alerts(client, opts \\ []), to: Admin.SpendAlerts
+
+  @doc """
+  Creates an organization spend alert
+  (`POST /organization/spend_alerts`); `params` carries the alert fields.
+
+  See `ExOpenAI.Admin.SpendAlerts.create_organization_spend_alert/3`.
+  """
+  @spec create_organization_spend_alert(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_organization_spend_alert(client, params, opts \\ []), to: Admin.SpendAlerts
+
+  @doc """
+  Retrieves an organization spend alert
+  (`GET /organization/spend_alerts/{alert_id}`).
+
+  See `ExOpenAI.Admin.SpendAlerts.retrieve_organization_spend_alert/3`.
+  """
+  @spec retrieve_organization_spend_alert(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_organization_spend_alert(client, alert_id, opts \\ []),
+    to: Admin.SpendAlerts
+
+  @doc """
+  Updates an organization spend alert
+  (`POST /organization/spend_alerts/{alert_id}`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Admin.SpendAlerts.update_organization_spend_alert/4`.
+  """
+  @spec update_organization_spend_alert(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_organization_spend_alert(client, alert_id, params, opts \\ []),
+    to: Admin.SpendAlerts
+
+  @doc """
+  Deletes an organization spend alert
+  (`DELETE /organization/spend_alerts/{alert_id}`).
+
+  See `ExOpenAI.Admin.SpendAlerts.delete_organization_spend_alert/3`.
+  """
+  @spec delete_organization_spend_alert(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_organization_spend_alert(client, alert_id, opts \\ []),
+    to: Admin.SpendAlerts
+
+  @doc """
+  Lists a project's spend alerts
+  (`GET /organization/projects/{project_id}/spend_alerts`).
+
+  See `ExOpenAI.Admin.SpendAlerts.list_project_spend_alerts/3`.
+  """
+  @spec list_project_spend_alerts(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_spend_alerts(client, project_id, opts \\ []), to: Admin.SpendAlerts
+
+  @doc """
+  Creates a project spend alert
+  (`POST /organization/projects/{project_id}/spend_alerts`); `params`
+  carries the alert fields.
+
+  See `ExOpenAI.Admin.SpendAlerts.create_project_spend_alert/4`.
+  """
+  @spec create_project_spend_alert(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_project_spend_alert(client, project_id, params, opts \\ []),
+    to: Admin.SpendAlerts
+
+  @doc """
+  Retrieves a project spend alert
+  (`GET /organization/projects/{project_id}/spend_alerts/{alert_id}`).
+
+  See `ExOpenAI.Admin.SpendAlerts.retrieve_project_spend_alert/4`.
+  """
+  @spec retrieve_project_spend_alert(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_project_spend_alert(client, project_id, alert_id, opts \\ []),
+    to: Admin.SpendAlerts
+
+  @doc """
+  Updates a project spend alert
+  (`POST /organization/projects/{project_id}/spend_alerts/{alert_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.SpendAlerts.update_project_spend_alert/5`.
+  """
+  @spec update_project_spend_alert(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_spend_alert(client, project_id, alert_id, params, opts \\ []),
+    to: Admin.SpendAlerts
+
+  @doc """
+  Deletes a project spend alert
+  (`DELETE /organization/projects/{project_id}/spend_alerts/{alert_id}`).
+
+  See `ExOpenAI.Admin.SpendAlerts.delete_project_spend_alert/4`.
+  """
+  @spec delete_project_spend_alert(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_project_spend_alert(client, project_id, alert_id, opts \\ []),
+    to: Admin.SpendAlerts
+
+  # ---------------------------------------------------------------------------
+  # Spend limits (/organization/spend_limit and project variant) — see
+  # ExOpenAI.Admin.SpendLimits
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Gets the organization spend limit (`GET /organization/spend_limit`).
+
+  See `ExOpenAI.Admin.SpendLimits.get_organization_spend_limit/2`.
+  """
+  @spec get_organization_spend_limit(Client.client(), keyword()) :: Client.response()
+  defdelegate get_organization_spend_limit(client, opts \\ []), to: Admin.SpendLimits
+
+  @doc """
+  Updates the organization spend limit
+  (`POST /organization/spend_limit`); `params` carries the limit fields.
+
+  See `ExOpenAI.Admin.SpendLimits.update_organization_spend_limit/3`.
+  """
+  @spec update_organization_spend_limit(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate update_organization_spend_limit(client, params, opts \\ []), to: Admin.SpendLimits
+
+  @doc """
+  Deletes the organization spend limit
+  (`DELETE /organization/spend_limit`).
+
+  See `ExOpenAI.Admin.SpendLimits.delete_organization_spend_limit/2`.
+  """
+  @spec delete_organization_spend_limit(Client.client(), keyword()) :: Client.response()
+  defdelegate delete_organization_spend_limit(client, opts \\ []), to: Admin.SpendLimits
+
+  @doc """
+  Gets a project's spend limit
+  (`GET /organization/projects/{project_id}/spend_limit`).
+
+  See `ExOpenAI.Admin.SpendLimits.get_project_spend_limit/3`.
+  """
+  @spec get_project_spend_limit(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_project_spend_limit(client, project_id, opts \\ []), to: Admin.SpendLimits
+
+  @doc """
+  Updates a project's spend limit
+  (`POST /organization/projects/{project_id}/spend_limit`); `params`
+  carries the limit fields.
+
+  See `ExOpenAI.Admin.SpendLimits.update_project_spend_limit/4`.
+  """
+  @spec update_project_spend_limit(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_spend_limit(client, project_id, params, opts \\ []),
+    to: Admin.SpendLimits
+
+  @doc """
+  Deletes a project's spend limit
+  (`DELETE /organization/projects/{project_id}/spend_limit`).
+
+  See `ExOpenAI.Admin.SpendLimits.delete_project_spend_limit/3`.
+  """
+  @spec delete_project_spend_limit(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_project_spend_limit(client, project_id, opts \\ []), to: Admin.SpendLimits
+
+  # ---------------------------------------------------------------------------
+  # Text watermarking (/organization/text_watermarking and project variant) —
+  # see ExOpenAI.Admin.TextWatermarking
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Gets the organization text watermarking settings
+  (`GET /organization/text_watermarking`).
+
+  See `ExOpenAI.Admin.TextWatermarking.get_text_watermarking_settings/2`.
+  """
+  @spec get_text_watermarking_settings(Client.client(), keyword()) :: Client.response()
+  defdelegate get_text_watermarking_settings(client, opts \\ []), to: Admin.TextWatermarking
+
+  @doc """
+  Updates the organization text watermarking settings
+  (`POST /organization/text_watermarking`); `params` carries the fields
+  to change.
+
+  See `ExOpenAI.Admin.TextWatermarking.update_text_watermarking_settings/3`.
+  """
+  @spec update_text_watermarking_settings(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate update_text_watermarking_settings(client, params, opts \\ []),
+    to: Admin.TextWatermarking
+
+  @doc """
+  Gets a project's text watermarking settings
+  (`GET /organization/projects/{project_id}/text_watermarking`).
+
+  See `ExOpenAI.Admin.TextWatermarking.get_project_text_watermarking_settings/3`.
+  """
+  @spec get_project_text_watermarking_settings(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_project_text_watermarking_settings(client, project_id, opts \\ []),
+    to: Admin.TextWatermarking
+
+  @doc """
+  Updates a project's text watermarking settings
+  (`POST /organization/projects/{project_id}/text_watermarking`);
+  `params` carries the fields to change.
+
+  See
+  `ExOpenAI.Admin.TextWatermarking.update_project_text_watermarking_settings/4`.
+  """
+  @spec update_project_text_watermarking_settings(
+          Client.client(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate update_project_text_watermarking_settings(client, project_id, params, opts \\ []),
+    to: Admin.TextWatermarking
+
+  # ---------------------------------------------------------------------------
+  # Usage (/organization/usage/*, /organization/costs) — see
+  # ExOpenAI.Admin.Usage
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Gets the organization's usage costs (`GET /organization/costs`).
+
+  See `ExOpenAI.Admin.Usage.get_costs/2`.
+  """
+  @spec get_usage_costs(Client.client(), keyword()) :: Client.response()
+  defdelegate get_usage_costs(client, opts \\ []), to: Admin.Usage, as: :get_costs
+
+  @doc """
+  Lists usage for audio speeches (`GET /organization/usage/audio_speeches`).
+
+  See `ExOpenAI.Admin.Usage.audio_speeches/2`.
+  """
+  @spec list_usage_audio_speeches(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_audio_speeches(client, opts \\ []), to: Admin.Usage, as: :audio_speeches
+
+  @doc """
+  Lists usage for audio transcriptions
+  (`GET /organization/usage/audio_transcriptions`).
+
+  See `ExOpenAI.Admin.Usage.audio_transcriptions/2`.
+  """
+  @spec list_usage_audio_transcriptions(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_audio_transcriptions(client, opts \\ []),
+    to: Admin.Usage,
+    as: :audio_transcriptions
+
+  @doc """
+  Lists usage for code interpreter sessions
+  (`GET /organization/usage/code_interpreter_sessions`).
+
+  See `ExOpenAI.Admin.Usage.code_interpreter_sessions/2`.
+  """
+  @spec list_usage_code_interpreter_sessions(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_code_interpreter_sessions(client, opts \\ []),
+    to: Admin.Usage,
+    as: :code_interpreter_sessions
+
+  @doc """
+  Lists usage for completions (`GET /organization/usage/completions`).
+
+  See `ExOpenAI.Admin.Usage.completions/2`.
+  """
+  @spec list_usage_completions(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_completions(client, opts \\ []), to: Admin.Usage, as: :completions
+
+  @doc """
+  Lists usage for embeddings (`GET /organization/usage/embeddings`).
+
+  See `ExOpenAI.Admin.Usage.embeddings/2`.
+  """
+  @spec list_usage_embeddings(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_embeddings(client, opts \\ []), to: Admin.Usage, as: :embeddings
+
+  @doc """
+  Lists usage for file search calls
+  (`GET /organization/usage/file_search_calls`).
+
+  See `ExOpenAI.Admin.Usage.file_search_calls/2`.
+  """
+  @spec list_usage_file_search_calls(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_file_search_calls(client, opts \\ []),
+    to: Admin.Usage,
+    as: :file_search_calls
+
+  @doc """
+  Lists usage for images (`GET /organization/usage/images`).
+
+  See `ExOpenAI.Admin.Usage.images/2`.
+  """
+  @spec list_usage_images(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_images(client, opts \\ []), to: Admin.Usage, as: :images
+
+  @doc """
+  Lists usage for moderations (`GET /organization/usage/moderations`).
+
+  See `ExOpenAI.Admin.Usage.moderations/2`.
+  """
+  @spec list_usage_moderations(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_moderations(client, opts \\ []), to: Admin.Usage, as: :moderations
+
+  @doc """
+  Lists usage for vector stores (`GET /organization/usage/vector_stores`).
+
+  See `ExOpenAI.Admin.Usage.vector_stores/2`.
+  """
+  @spec list_usage_vector_stores(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_vector_stores(client, opts \\ []), to: Admin.Usage, as: :vector_stores
+
+  @doc """
+  Lists usage for web search calls (`GET /organization/usage/web_search_calls`).
+
+  See `ExOpenAI.Admin.Usage.web_search_calls/2`.
+  """
+  @spec list_usage_web_search_calls(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_web_search_calls(client, opts \\ []),
+    to: Admin.Usage,
+    as: :web_search_calls
+
+  @doc """
+  Lists usage for decisions (`GET /organization/usage/decisions`).
+
+  See `ExOpenAI.Admin.Usage.decisions/2`.
+  """
+  @spec list_usage_decisions(Client.client(), keyword()) :: Client.response()
+  defdelegate list_usage_decisions(client, opts \\ []), to: Admin.Usage, as: :decisions
+
+  # ---------------------------------------------------------------------------
+  # Users (/organization/users and project users/roles) — see
+  # ExOpenAI.Admin.Users
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's users (`GET /organization/users`).
+
+  See `ExOpenAI.Admin.Users.list/2`.
+  """
+  @spec list_users(Client.client(), keyword()) :: Client.response()
+  defdelegate list_users(client, opts \\ []), to: Admin.Users, as: :list
+
+  @doc """
+  Retrieves a user (`GET /organization/users/{user_id}`).
+
+  See `ExOpenAI.Admin.Users.retrieve/3`.
+  """
+  @spec retrieve_user(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_user(client, user_id, opts \\ []), to: Admin.Users, as: :retrieve
+
+  @doc """
+  Modifies a user (`POST /organization/users/{user_id}`); `params`
+  carries the fields to change.
+
+  See `ExOpenAI.Admin.Users.update/4`.
+  """
+  @spec update_user(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_user(client, user_id, params, opts \\ []), to: Admin.Users, as: :update
+
+  @doc """
+  Deletes a user (`DELETE /organization/users/{user_id}`).
+
+  See `ExOpenAI.Admin.Users.delete/3`.
+  """
+  @spec delete_user(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_user(client, user_id, opts \\ []), to: Admin.Users, as: :delete
+
+  @doc """
+  Lists a user's organization role assignments
+  (`GET /organization/users/{user_id}/roles`).
+
+  See `ExOpenAI.Admin.Users.list_user_roles/3`.
+  """
+  @spec list_user_roles(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_user_roles(client, user_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Assigns an organization role to a user
+  (`POST /organization/users/{user_id}/roles`); `params` carries the
+  assignment fields.
+
+  See `ExOpenAI.Admin.Users.assign_user_role/4`.
+  """
+  @spec assign_user_role(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate assign_user_role(client, user_id, params, opts \\ []), to: Admin.Users
+
+  @doc """
+  Retrieves a user's organization role
+  (`GET /organization/users/{user_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Users.retrieve_user_role/4`.
+  """
+  @spec retrieve_user_role(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_user_role(client, user_id, role_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Unassigns an organization role from a user
+  (`DELETE /organization/users/{user_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Users.unassign_user_role/4`.
+  """
+  @spec unassign_user_role(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate unassign_user_role(client, user_id, role_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Lists a project's users
+  (`GET /organization/projects/{project_id}/users`).
+
+  See `ExOpenAI.Admin.Users.list_project_users/3`.
+  """
+  @spec list_project_users(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_project_users(client, project_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Creates a project user
+  (`POST /organization/projects/{project_id}/users`); `params` carries
+  the user fields.
+
+  See `ExOpenAI.Admin.Users.create_project_user/4`.
+  """
+  @spec create_project_user(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate create_project_user(client, project_id, params, opts \\ []), to: Admin.Users
+
+  @doc """
+  Retrieves a project user
+  (`GET /organization/projects/{project_id}/users/{user_id}`).
+
+  See `ExOpenAI.Admin.Users.retrieve_project_user/4`.
+  """
+  @spec retrieve_project_user(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_project_user(client, project_id, user_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Modifies a project user
+  (`POST /organization/projects/{project_id}/users/{user_id}`); `params`
+  carries the fields to change.
+
+  See `ExOpenAI.Admin.Users.update_project_user/5`.
+  """
+  @spec update_project_user(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_project_user(client, project_id, user_id, params, opts \\ []),
+    to: Admin.Users
+
+  @doc """
+  Deletes a project user
+  (`DELETE /organization/projects/{project_id}/users/{user_id}`).
+
+  See `ExOpenAI.Admin.Users.delete_project_user/4`.
+  """
+  @spec delete_project_user(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_project_user(client, project_id, user_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Lists a project user's role assignments
+  (`GET /projects/{project_id}/users/{user_id}/roles`).
+
+  See `ExOpenAI.Admin.Users.list_project_user_roles/4`.
+  """
+  @spec list_project_user_roles(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_project_user_roles(client, project_id, user_id, opts \\ []), to: Admin.Users
+
+  @doc """
+  Assigns a project role to a user
+  (`POST /projects/{project_id}/users/{user_id}/roles`); `params` carries
+  the assignment fields.
+
+  See `ExOpenAI.Admin.Users.assign_project_user_role/5`.
+  """
+  @spec assign_project_user_role(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate assign_project_user_role(client, project_id, user_id, params, opts \\ []),
+    to: Admin.Users
+
+  @doc """
+  Retrieves a project user role
+  (`GET /projects/{project_id}/users/{user_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Users.retrieve_project_user_role/5`.
+  """
+  @spec retrieve_project_user_role(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate retrieve_project_user_role(client, project_id, user_id, role_id, opts \\ []),
+    to: Admin.Users
+
+  @doc """
+  Unassigns a project role from a user
+  (`DELETE /projects/{project_id}/users/{user_id}/roles/{role_id}`).
+
+  See `ExOpenAI.Admin.Users.unassign_project_user_role/5`.
+  """
+  @spec unassign_project_user_role(
+          Client.client(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate unassign_project_user_role(client, project_id, user_id, role_id, opts \\ []),
+    to: Admin.Users
+
+  # ---------------------------------------------------------------------------
+  # Organization webhook endpoints (/organization/webhook_endpoints,
+  # /organization/webhook_event_types) — see ExOpenAI.Admin.WebhookEndpoints
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's webhook endpoints
+  (`GET /organization/webhook_endpoints`).
+
+  See `ExOpenAI.Admin.WebhookEndpoints.list_organization_webhook_endpoints/2`.
+  """
+  @spec list_organization_webhook_endpoints(Client.client(), keyword()) :: Client.response()
+  defdelegate list_organization_webhook_endpoints(client, opts \\ []),
+    to: Admin.WebhookEndpoints
+
+  @doc """
+  Creates an organization webhook endpoint
+  (`POST /organization/webhook_endpoints`); `params` carries the endpoint
+  fields ("url", "events").
+
+  See `ExOpenAI.Admin.WebhookEndpoints.create_organization_webhook_endpoint/3`.
+  """
+  @spec create_organization_webhook_endpoint(Client.client(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_organization_webhook_endpoint(client, params, opts \\ []),
+    to: Admin.WebhookEndpoints
+
+  @doc """
+  Retrieves an organization webhook endpoint
+  (`GET /organization/webhook_endpoints/{webhook_endpoint_id}`).
+
+  See
+  `ExOpenAI.Admin.WebhookEndpoints.retrieve_organization_webhook_endpoint/3`.
+  """
+  @spec retrieve_organization_webhook_endpoint(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_organization_webhook_endpoint(client, webhook_endpoint_id, opts \\ []),
+    to: Admin.WebhookEndpoints
+
+  @doc """
+  Updates an organization webhook endpoint
+  (`POST /organization/webhook_endpoints/{webhook_endpoint_id}`); `params`
+  carries the fields to change.
+
+  See
+  `ExOpenAI.Admin.WebhookEndpoints.update_organization_webhook_endpoint/4`.
+  """
+  @spec update_organization_webhook_endpoint(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_organization_webhook_endpoint(
+                client,
+                webhook_endpoint_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.WebhookEndpoints
+
+  @doc """
+  Deletes an organization webhook endpoint
+  (`DELETE /organization/webhook_endpoints/{webhook_endpoint_id}`).
+
+  See
+  `ExOpenAI.Admin.WebhookEndpoints.delete_organization_webhook_endpoint/3`.
+  """
+  @spec delete_organization_webhook_endpoint(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_organization_webhook_endpoint(client, webhook_endpoint_id, opts \\ []),
+    to: Admin.WebhookEndpoints
+
+  @doc """
+  Rotates an organization webhook endpoint's signing secret
+  (`POST /organization/webhook_endpoints/{webhook_endpoint_id}/rotate_secret`).
+
+  See
+  `ExOpenAI.Admin.WebhookEndpoints.rotate_organization_webhook_endpoint_secret/4`.
+  """
+  @spec rotate_organization_webhook_endpoint_secret(
+          Client.client(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate rotate_organization_webhook_endpoint_secret(
+                client,
+                webhook_endpoint_id,
+                params \\ %{},
+                opts \\ []
+              ),
+              to: Admin.WebhookEndpoints
+
+  @doc """
+  Tests an organization webhook endpoint
+  (`POST /organization/webhook_endpoints/{webhook_endpoint_id}/test`).
+
+  See
+  `ExOpenAI.Admin.WebhookEndpoints.test_organization_webhook_endpoint/4`.
+  """
+  @spec test_organization_webhook_endpoint(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate test_organization_webhook_endpoint(
+                client,
+                webhook_endpoint_id,
+                params \\ %{},
+                opts \\ []
+              ),
+              to: Admin.WebhookEndpoints
+
+  @doc """
+  Lists the organization's webhook event types
+  (`GET /organization/webhook_event_types`).
+
+  See `ExOpenAI.Admin.WebhookEndpoints.list_organization_webhook_event_types/2`.
+  """
+  @spec list_organization_webhook_event_types(Client.client(), keyword()) :: Client.response()
+  defdelegate list_organization_webhook_event_types(client, opts \\ []),
+    to: Admin.WebhookEndpoints
+
+  # ---------------------------------------------------------------------------
+  # Workload identity (/organization/workload_identity_providers and
+  # federation rules) — see ExOpenAI.Admin.WorkloadIdentity
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the organization's workload identity providers
+  (`GET /organization/workload_identity_providers`).
+
+  See `ExOpenAI.Admin.WorkloadIdentity.list_workload_identity_providers/2`.
+  """
+  @spec list_workload_identity_providers(Client.client(), keyword()) :: Client.response()
+  defdelegate list_workload_identity_providers(client, opts \\ []), to: Admin.WorkloadIdentity
+
+  @doc """
+  Creates a workload identity provider
+  (`POST /organization/workload_identity_providers`); `params` carries
+  the provider fields.
+
+  See `ExOpenAI.Admin.WorkloadIdentity.create_workload_identity_provider/3`.
+  """
+  @spec create_workload_identity_provider(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_workload_identity_provider(client, params, opts \\ []),
+    to: Admin.WorkloadIdentity
+
+  @doc """
+  Retrieves a workload identity provider
+  (`GET /organization/workload_identity_providers/{workload_identity_provider_id}`).
+
+  See `ExOpenAI.Admin.WorkloadIdentity.retrieve_workload_identity_provider/3`.
+  """
+  @spec retrieve_workload_identity_provider(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_workload_identity_provider(
+                client,
+                workload_identity_provider_id,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Updates a workload identity provider
+  (`POST /organization/workload_identity_providers/{workload_identity_provider_id}`);
+  `params` carries the fields to change.
+
+  See `ExOpenAI.Admin.WorkloadIdentity.update_workload_identity_provider/4`.
+  """
+  @spec update_workload_identity_provider(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_workload_identity_provider(
+                client,
+                workload_identity_provider_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Deletes a workload identity provider
+  (`DELETE /organization/workload_identity_providers/{workload_identity_provider_id}`).
+
+  See `ExOpenAI.Admin.WorkloadIdentity.delete_workload_identity_provider/3`.
+  """
+  @spec delete_workload_identity_provider(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_workload_identity_provider(
+                client,
+                workload_identity_provider_id,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Lists a workload identity provider's federation rules
+  (`GET /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules`).
+
+  See `ExOpenAI.Admin.WorkloadIdentity.list_workload_identity_federation_rules/3`.
+  """
+  @spec list_workload_identity_federation_rules(Client.client(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_workload_identity_federation_rules(
+                client,
+                workload_identity_provider_id,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Creates a workload identity provider's federation rule
+  (`POST /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules`);
+  `params` carries the rule fields.
+
+  See `ExOpenAI.Admin.WorkloadIdentity.create_workload_identity_federation_rule/4`.
+  """
+  @spec create_workload_identity_federation_rule(
+          Client.client(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate create_workload_identity_federation_rule(
+                client,
+                workload_identity_provider_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Retrieves a workload identity provider's federation rule
+  (`GET /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}`).
+
+  See
+  `ExOpenAI.Admin.WorkloadIdentity.retrieve_workload_identity_federation_rule/4`.
+  """
+  @spec retrieve_workload_identity_federation_rule(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate retrieve_workload_identity_federation_rule(
+                client,
+                workload_identity_provider_id,
+                workload_identity_federation_rule_id,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Updates a workload identity provider's federation rule
+  (`POST /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}`);
+  `params` carries the fields to change.
+
+  See
+  `ExOpenAI.Admin.WorkloadIdentity.update_workload_identity_federation_rule/5`.
+  """
+  @spec update_workload_identity_federation_rule(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate update_workload_identity_federation_rule(
+                client,
+                workload_identity_provider_id,
+                workload_identity_federation_rule_id,
+                params,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  @doc """
+  Deletes a workload identity provider's federation rule
+  (`DELETE /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}`).
+
+  See
+  `ExOpenAI.Admin.WorkloadIdentity.delete_workload_identity_federation_rule/4`.
+  """
+  @spec delete_workload_identity_federation_rule(
+          Client.client(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) :: Client.response()
+  defdelegate delete_workload_identity_federation_rule(
+                client,
+                workload_identity_provider_id,
+                workload_identity_federation_rule_id,
+                opts \\ []
+              ),
+              to: Admin.WorkloadIdentity
+
+  # ---------------------------------------------------------------------------
+  # Safety (/safety, /decisions, /content_provenance_checks) — see
+  # ExOpenAI.Safety
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Retrieves a safety case (`GET /safety/cases/{id}`).
+
+  See `ExOpenAI.Safety.get_safety_case/3`.
+  """
+  @spec get_safety_case(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_safety_case(client, case_id, opts \\ []), to: Safety
+
+  @doc """
+  Retrieves a project safety alert (`GET /safety/alerts/{id}`).
+
+  See `ExOpenAI.Safety.get_project_safety_alert/3`.
+  """
+  @spec get_project_safety_alert(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_project_safety_alert(client, alert_id, opts \\ []), to: Safety
+
+  @doc """
+  Creates a decision (`POST /decisions`); `params` carries the decision
+  fields.
+
+  See `ExOpenAI.Safety.create_decision/3`.
+  """
+  @spec create_decision(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_decision(client, params, opts \\ []), to: Safety
+
+  @doc """
+  Creates a content provenance check
+  (`POST /content_provenance_checks`); `params` carries the check
+  fields, and the `:file` option switches to a multipart upload.
+
+  See `ExOpenAI.Safety.create_content_provenance_check/3`.
+  """
+  @spec create_content_provenance_check(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_content_provenance_check(client, params \\ %{}, opts \\ []), to: Safety
 end

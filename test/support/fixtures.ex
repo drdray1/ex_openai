@@ -21,9 +21,9 @@ defmodule ExOpenAI.Fixtures do
     |> Req.Request.merge_options(retry: false)
   end
 
-  def test_admin_client(stub_name) do
+  def test_admin_client(stub_name, opts \\ []) do
     sample_admin_api_key()
-    |> ExOpenAI.admin_client(plug: {Req.Test, stub_name})
+    |> ExOpenAI.admin_client(Keyword.merge([plug: {Req.Test, stub_name}], opts))
     |> Req.Request.merge_options(retry: false)
   end
 
@@ -2420,6 +2420,793 @@ defmodule ExOpenAI.Fixtures do
         "param" => "credential_id",
         "code" => "not_found"
       }
+    }
+  end
+
+  # ===========================================================================
+  # Organization administration (ExOpenAI.Admin and Admin.* sub-modules)
+  # ===========================================================================
+
+  def sample_organization do
+    %{
+      "id" => "org_test_123",
+      "object" => "organization",
+      "title" => "Test Organization",
+      "settings" => %{}
+    }
+  end
+
+  def sample_admin_api_key_record do
+    %{
+      "id" => "ak_test_123",
+      "object" => "admin.api_key",
+      "name" => "Admin key",
+      "owner" => %{"type" => "organization", "id" => "org_test_123"},
+      "redacted_value" => "sk-admin-...test",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_admin_api_keys_list do
+    %{
+      "object" => "list",
+      "data" => [sample_admin_api_key_record()],
+      "first_id" => "ak_test_123",
+      "last_id" => "ak_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_admin_api_key do
+    %{
+      "id" => "ak_test_123",
+      "object" => "admin.api_key.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_project_api_key_record do
+    %{
+      "id" => "pak_test_123",
+      "object" => "admin.api_key",
+      "name" => "Project key",
+      "owner" => %{"type" => "project", "id" => "proj_test_123"},
+      "redacted_value" => "sk-proj-...test",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_project_api_keys_list do
+    %{
+      "object" => "list",
+      "data" => [sample_project_api_key_record()],
+      "first_id" => "pak_test_123",
+      "last_id" => "pak_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_project_api_key do
+    %{
+      "id" => "pak_test_123",
+      "object" => "admin.api_key.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_audit_log do
+    %{
+      "id" => "auditlog_test_123",
+      "object" => "audit_log",
+      "event_type" => "api_key.created",
+      "actor" => %{"type" => "api_key", "id" => "ak_test_123"},
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_audit_logs_list do
+    %{
+      "object" => "list",
+      "data" => [sample_audit_log()],
+      "first_id" => "auditlog_test_123",
+      "last_id" => "auditlog_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_certificate do
+    %{
+      "id" => "cert_test_123",
+      "object" => "certificate",
+      "filename" => "cert_test.pem",
+      "active" => false,
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_certificates_list do
+    %{
+      "object" => "list",
+      "data" => [sample_certificate()],
+      "first_id" => "cert_test_123",
+      "last_id" => "cert_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_certificate_activation do
+    %{
+      "object" => "certificate.activation",
+      "ids" => ["cert_test_123"],
+      "active" => true
+    }
+  end
+
+  def sample_certificate_deactivation do
+    %{
+      "object" => "certificate.deactivation",
+      "ids" => ["cert_test_123"],
+      "active" => false
+    }
+  end
+
+  def sample_deleted_certificate do
+    %{
+      "id" => "cert_test_123",
+      "object" => "certificate.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_data_retention do
+    %{
+      "object" => "data_retention",
+      "retention_days" => 30,
+      "zero_data_retention" => false
+    }
+  end
+
+  def sample_external_key do
+    %{
+      "id" => "extkey_test_123",
+      "object" => "external_key",
+      "provider" => "azure",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_external_keys_list do
+    %{
+      "object" => "list",
+      "data" => [sample_external_key()],
+      "first_id" => "extkey_test_123",
+      "last_id" => "extkey_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_external_key_validation do
+    %{
+      "object" => "external_key.validation",
+      "valid" => true
+    }
+  end
+
+  def sample_deleted_external_key do
+    %{
+      "id" => "extkey_test_123",
+      "object" => "external_key.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_external_storage_configuration do
+    %{
+      "id" => "extstore_test_123",
+      "object" => "external_storage",
+      "bucket" => "ex-openai-test",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_external_storage_configurations_list do
+    %{
+      "object" => "list",
+      "data" => [sample_external_storage_configuration()],
+      "first_id" => "extstore_test_123",
+      "last_id" => "extstore_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_external_storage_validation do
+    %{
+      "object" => "external_storage.validation",
+      "valid" => true
+    }
+  end
+
+  def sample_deleted_external_storage_configuration do
+    %{
+      "id" => "extstore_test_123",
+      "object" => "external_storage.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_group do
+    %{
+      "id" => "group_test_123",
+      "object" => "group",
+      "name" => "platform",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_groups_list do
+    %{
+      "object" => "list",
+      "data" => [sample_group()],
+      "first_id" => "group_test_123",
+      "last_id" => "group_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_group do
+    %{
+      "id" => "group_test_123",
+      "object" => "group.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_group_role_assignment do
+    %{
+      "id" => "grasgn_test_123",
+      "object" => "group.role_assignment",
+      "group_id" => "group_test_123",
+      "role_id" => "role_test_123"
+    }
+  end
+
+  def sample_group_role_assignments_list do
+    %{
+      "object" => "list",
+      "data" => [sample_group_role_assignment()],
+      "first_id" => "grasgn_test_123",
+      "last_id" => "grasgn_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_group_role_assignment do
+    %{
+      "id" => "grasgn_test_123",
+      "object" => "group.role_assignment.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_group_member do
+    %{
+      "id" => "grpusr_test_123",
+      "object" => "group.user",
+      "group_id" => "group_test_123",
+      "user_id" => "user_test_123"
+    }
+  end
+
+  def sample_group_users_list do
+    %{
+      "object" => "list",
+      "data" => [sample_group_member()],
+      "first_id" => "grpusr_test_123",
+      "last_id" => "grpusr_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_group_member do
+    %{
+      "id" => "grpusr_test_123",
+      "object" => "group.user.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_health_alert do
+    %{
+      "id" => "halert_test_123",
+      "object" => "health.alert",
+      "status" => "active",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_health_alert_rule do
+    %{
+      "id" => "hrule_test_123",
+      "object" => "health.alert_rule",
+      "metric" => "error_rate",
+      "threshold" => 0.05
+    }
+  end
+
+  def sample_health_alert_rules_list do
+    %{
+      "object" => "list",
+      "data" => [sample_health_alert_rule()],
+      "first_id" => "hrule_test_123",
+      "last_id" => "hrule_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_health_alert_rule do
+    %{
+      "id" => "hrule_test_123",
+      "object" => "health.alert_rule.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_invite do
+    %{
+      "id" => "invite_test_123",
+      "object" => "invite",
+      "email" => "newmember@example.com",
+      "status" => "pending",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_invites_list do
+    %{
+      "object" => "list",
+      "data" => [sample_invite()],
+      "first_id" => "invite_test_123",
+      "last_id" => "invite_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_invite do
+    %{
+      "id" => "invite_test_123",
+      "object" => "invite.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_hosted_tool_permissions do
+    %{
+      "object" => "project.hosted_tool_permissions",
+      "project_id" => "proj_test_123",
+      "tools" => ["web_search"]
+    }
+  end
+
+  def sample_model_permissions do
+    %{
+      "object" => "project.model_permissions",
+      "project_id" => "proj_test_123",
+      "models" => ["gpt-4o-mini"]
+    }
+  end
+
+  def sample_deleted_model_permissions do
+    %{
+      "object" => "project.model_permissions.deleted",
+      "project_id" => "proj_test_123",
+      "deleted" => true
+    }
+  end
+
+  def sample_rate_limit do
+    %{
+      "id" => "rlimit_test_123",
+      "object" => "project.rate_limit",
+      "max_requests_per_minute" => 500
+    }
+  end
+
+  def sample_project_rate_limits_list do
+    %{
+      "object" => "list",
+      "data" => [sample_rate_limit()],
+      "first_id" => "rlimit_test_123",
+      "last_id" => "rlimit_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_project do
+    %{
+      "id" => "proj_test_123",
+      "object" => "project",
+      "name" => "staging",
+      "description" => "Staging project",
+      "status" => "active",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_projects_list do
+    %{
+      "object" => "list",
+      "data" => [sample_project()],
+      "first_id" => "proj_test_123",
+      "last_id" => "proj_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_archived_project do
+    sample_project() |> Map.put("status", "archived")
+  end
+
+  def sample_role do
+    %{
+      "id" => "role_test_123",
+      "object" => "role",
+      "name" => "deployer",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_roles_list do
+    %{
+      "object" => "list",
+      "data" => [sample_role()],
+      "first_id" => "role_test_123",
+      "last_id" => "role_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_role do
+    %{
+      "id" => "role_test_123",
+      "object" => "role.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_service_account do
+    %{
+      "id" => "sa_test_123",
+      "object" => "service_account",
+      "name" => "batch-runner",
+      "project_id" => "proj_test_123",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_project_service_accounts_list do
+    %{
+      "object" => "list",
+      "data" => [sample_service_account()],
+      "first_id" => "sa_test_123",
+      "last_id" => "sa_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_service_account do
+    %{
+      "id" => "sa_test_123",
+      "object" => "service_account.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_service_account_api_key do
+    %{
+      "id" => "sak_test_123",
+      "object" => "service_account.api_key",
+      "name" => "key",
+      "service_account_id" => "sa_test_123"
+    }
+  end
+
+  def sample_service_tier_settings do
+    %{
+      "object" => "organization.service_tier_settings",
+      "default_service_tier" => "default",
+      "overrides" => []
+    }
+  end
+
+  def sample_api_key_settings do
+    %{
+      "object" => "organization.api_key_settings",
+      "expiry_days" => 90
+    }
+  end
+
+  def sample_api_key_expiry_policy do
+    %{
+      "object" => "organization.api_key_expiry_policy",
+      "max_expiry_days" => 366
+    }
+  end
+
+  def sample_spend_alert do
+    %{
+      "id" => "spalert_test_123",
+      "object" => "spend_alert",
+      "threshold" => 1000.0,
+      "actions" => []
+    }
+  end
+
+  def sample_spend_alerts_list do
+    %{
+      "object" => "list",
+      "data" => [sample_spend_alert()],
+      "first_id" => "spalert_test_123",
+      "last_id" => "spalert_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_spend_alert do
+    %{
+      "id" => "spalert_test_123",
+      "object" => "spend_alert.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_spend_limit do
+    %{
+      "id" => "splimit_test_123",
+      "object" => "spend_limit",
+      "hard_limit" => 1000.0,
+      "soft_limit" => 800.0
+    }
+  end
+
+  def sample_deleted_spend_limit do
+    %{
+      "id" => "splimit_test_123",
+      "object" => "spend_limit.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_text_watermarking_settings do
+    %{
+      "object" => "organization.text_watermarking",
+      "enabled" => false
+    }
+  end
+
+  def sample_usage_costs do
+    %{
+      "object" => "usage.costs",
+      "currency" => "usd",
+      "total_cost" => 12.34
+    }
+  end
+
+  # One usage bucket page for any /organization/usage/* endpoint.
+  def sample_usage_page do
+    %{
+      "object" => "page",
+      "data" => [
+        %{
+          "bucket_time" => 1_734_307_200,
+          "model" => "gpt-4o",
+          "num_requests" => 5,
+          "total_tokens" => 1000
+        }
+      ],
+      "next_page" => nil
+    }
+  end
+
+  def sample_user do
+    %{
+      "id" => "user_test_123",
+      "object" => "user",
+      "email" => "member@example.com",
+      "role" => "member"
+    }
+  end
+
+  def sample_users_list do
+    %{
+      "object" => "list",
+      "data" => [sample_user()],
+      "first_id" => "user_test_123",
+      "last_id" => "user_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_user do
+    %{
+      "id" => "user_test_123",
+      "object" => "user.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_user_role_assignment do
+    %{
+      "id" => "urole_test_123",
+      "object" => "user.role_assignment",
+      "user_id" => "user_test_123",
+      "role_id" => "role_test_123"
+    }
+  end
+
+  def sample_user_role_assignments_list do
+    %{
+      "object" => "list",
+      "data" => [sample_user_role_assignment()],
+      "first_id" => "urole_test_123",
+      "last_id" => "urole_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_user_role_assignment do
+    %{
+      "id" => "urole_test_123",
+      "object" => "user.role_assignment.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_organization_webhook_endpoint do
+    %{
+      "id" => "orgwhce_test_123",
+      "object" => "organization.webhook_endpoint",
+      "url" => "https://example.com/webhook",
+      "events" => ["response.completed"],
+      "status" => "enabled",
+      "secret" => "whsec_org_test_123"
+    }
+  end
+
+  def sample_organization_webhook_endpoints_list do
+    %{
+      "object" => "list",
+      "data" => [sample_organization_webhook_endpoint()],
+      "first_id" => "orgwhce_test_123",
+      "last_id" => "orgwhce_test_123",
+      "has_more" => false
+    }
+  end
+
+  # The endpoint as the rotate_secret endpoint returns it: the updated
+  # endpoint carries the new signing secret.
+  def sample_rotated_organization_webhook_endpoint do
+    sample_organization_webhook_endpoint()
+    |> Map.put("secret", "whsec_org_rotated_456")
+  end
+
+  def sample_organization_webhook_endpoint_test do
+    %{
+      "object" => "organization.webhook_endpoint.test",
+      "status_code" => 200,
+      "delivered" => true
+    }
+  end
+
+  def sample_organization_webhook_event_types_list do
+    %{
+      "object" => "list",
+      "data" => [
+        %{
+          "event_type" => "response.completed",
+          "description" => "Fires when a response completes."
+        }
+      ]
+    }
+  end
+
+  def sample_deleted_organization_webhook_endpoint do
+    %{
+      "id" => "orgwhce_test_123",
+      "object" => "organization.webhook_endpoint.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_workload_identity_provider do
+    %{
+      "id" => "wip_test_123",
+      "object" => "workload_identity_provider",
+      "display_name" => "GitHub Actions",
+      "issuer" => "https://token.actions.githubusercontent.com"
+    }
+  end
+
+  def sample_workload_identity_providers_list do
+    %{
+      "object" => "list",
+      "data" => [sample_workload_identity_provider()],
+      "first_id" => "wip_test_123",
+      "last_id" => "wip_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_workload_identity_provider do
+    %{
+      "id" => "wip_test_123",
+      "object" => "workload_identity_provider.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_workload_identity_federation_rule do
+    %{
+      "id" => "wir_test_123",
+      "object" => "workload_identity_federation_rule",
+      "name" => "deploy",
+      "enabled" => true
+    }
+  end
+
+  def sample_workload_identity_federation_rules_list do
+    %{
+      "object" => "list",
+      "data" => [sample_workload_identity_federation_rule()],
+      "first_id" => "wir_test_123",
+      "last_id" => "wir_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_workload_identity_federation_rule do
+    %{
+      "id" => "wir_test_123",
+      "object" => "workload_identity_federation_rule.deleted",
+      "deleted" => true
+    }
+  end
+
+  # ===========================================================================
+  # Safety (ExOpenAI.Safety)
+  # ===========================================================================
+
+  def sample_safety_case do
+    %{
+      "id" => "case_test_123",
+      "object" => "safety.case",
+      "status" => "open",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_project_safety_alert do
+    %{
+      "id" => "salert_test_123",
+      "object" => "safety.alert",
+      "project_id" => "proj_test_123",
+      "status" => "active"
+    }
+  end
+
+  def sample_decision do
+    %{
+      "id" => "decision_test_123",
+      "object" => "decision",
+      "status" => "recorded",
+      "created_at" => 1_734_307_200
+    }
+  end
+
+  def sample_content_provenance_check do
+    %{
+      "id" => "cprov_test_123",
+      "object" => "content_provenance_check",
+      "status" => "completed"
     }
   end
 end
