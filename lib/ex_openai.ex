@@ -9,8 +9,10 @@ defmodule ExOpenAI do
 
   This is the initial scaffold. Endpoint modules are added phase by phase
   (see the README roadmap), and each phase adds its top-level delegates
-  here; the Responses API (`ExOpenAI.Responses`) and the Chat Completions
-  API (`ExOpenAI.Chat`) are implemented (Phase 1).
+  here; the Responses API (`ExOpenAI.Responses`), the Chat Completions API
+  (`ExOpenAI.Chat`), the Conversations API (`ExOpenAI.Conversations`),
+  Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`) and
+  Moderations (`ExOpenAI.Moderations`) are implemented (Phase 1).
 
   ## Usage
 
@@ -45,7 +47,7 @@ defmodule ExOpenAI do
 
   @version Mix.Project.config()[:version]
 
-  alias ExOpenAI.{Chat, Client, Responses}
+  alias ExOpenAI.{Chat, Client, Conversations, Embeddings, Models, Moderations, Responses}
 
   @doc """
   Returns the library version.
@@ -384,4 +386,161 @@ defmodule ExOpenAI do
   """
   @spec extract_finish_reason(map()) :: String.t() | nil
   defdelegate extract_finish_reason(response), to: Chat
+
+  # ---------------------------------------------------------------------------
+  # Conversations API (/conversations) — see ExOpenAI.Conversations
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a conversation (`POST /conversations`).
+
+  See `ExOpenAI.Conversations.create/3`.
+  """
+  @spec create_conversation(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_conversation(client, params, opts \\ []), to: Conversations, as: :create
+
+  @doc """
+  Retrieves a conversation (`GET /conversations/{conversation_id}`).
+
+  See `ExOpenAI.Conversations.retrieve/3`.
+  """
+  @spec get_conversation(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_conversation(client, conversation_id, opts \\ []),
+    to: Conversations,
+    as: :retrieve
+
+  @doc """
+  Updates a conversation (`POST /conversations/{conversation_id}`).
+
+  See `ExOpenAI.Conversations.update/4`.
+  """
+  @spec update_conversation(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_conversation(client, conversation_id, params, opts \\ []),
+    to: Conversations,
+    as: :update
+
+  @doc """
+  Deletes a conversation (`DELETE /conversations/{conversation_id}`).
+
+  See `ExOpenAI.Conversations.delete/3`.
+  """
+  @spec delete_conversation(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_conversation(client, conversation_id, opts \\ []),
+    to: Conversations,
+    as: :delete
+
+  @doc """
+  Appends items to a conversation
+  (`POST /conversations/{conversation_id}/items`).
+
+  See `ExOpenAI.Conversations.create_items/4`.
+  """
+  @spec create_conversation_items(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_conversation_items(client, conversation_id, params, opts \\ []),
+    to: Conversations,
+    as: :create_items
+
+  @doc """
+  Lists the items of a conversation
+  (`GET /conversations/{conversation_id}/items`).
+
+  See `ExOpenAI.Conversations.list_items/3`.
+  """
+  @spec list_conversation_items(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_conversation_items(client, conversation_id, opts \\ []),
+    to: Conversations,
+    as: :list_items
+
+  @doc """
+  Retrieves a conversation item
+  (`GET /conversations/{conversation_id}/items/{item_id}`).
+
+  See `ExOpenAI.Conversations.get_item/4`.
+  """
+  @spec get_conversation_item(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_conversation_item(client, conversation_id, item_id, opts \\ []),
+    to: Conversations,
+    as: :get_item
+
+  @doc """
+  Deletes a conversation item
+  (`DELETE /conversations/{conversation_id}/items/{item_id}`).
+
+  See `ExOpenAI.Conversations.delete_item/4`.
+  """
+  @spec delete_conversation_item(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_conversation_item(client, conversation_id, item_id, opts \\ []),
+    to: Conversations,
+    as: :delete_item
+
+  # ---------------------------------------------------------------------------
+  # Models API (/models) — see ExOpenAI.Models
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists the available models (`GET /models`).
+
+  See `ExOpenAI.Models.list/2`.
+  """
+  @spec list_models(Client.client(), keyword()) :: Client.response()
+  defdelegate list_models(client, opts \\ []), to: Models, as: :list
+
+  @doc """
+  Retrieves a model (`GET /models/{model}`).
+
+  See `ExOpenAI.Models.retrieve/3`.
+  """
+  @spec get_model(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_model(client, model, opts \\ []), to: Models, as: :retrieve
+
+  @doc """
+  Deletes a fine-tuned model (`DELETE /models/{model}`).
+
+  See `ExOpenAI.Models.delete/3`.
+  """
+  @spec delete_model(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_model(client, model, opts \\ []), to: Models, as: :delete
+
+  @doc """
+  Extracts the models list from a `list_models/2` response.
+
+  See `ExOpenAI.Models.extract_models/1`.
+  """
+  @spec extract_models(map()) :: [map()]
+  defdelegate extract_models(response), to: Models
+
+  @doc """
+  Extracts model id strings from a `list_models/2` response.
+
+  See `ExOpenAI.Models.extract_model_ids/1`.
+  """
+  @spec extract_model_ids(map()) :: [String.t()]
+  defdelegate extract_model_ids(response), to: Models
+
+  # ---------------------------------------------------------------------------
+  # Embeddings API (/embeddings) — see ExOpenAI.Embeddings
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates embeddings (`POST /embeddings`).
+
+  See `ExOpenAI.Embeddings.create/3`.
+  """
+  @spec create_embedding(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_embedding(client, params, opts \\ []), to: Embeddings, as: :create
+
+  # ---------------------------------------------------------------------------
+  # Moderations API (/moderations) — see ExOpenAI.Moderations
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Classifies input with the moderation model (`POST /moderations`).
+
+  See `ExOpenAI.Moderations.create/3`.
+  """
+  @spec create_moderation(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_moderation(client, params, opts \\ []), to: Moderations, as: :create
 end
