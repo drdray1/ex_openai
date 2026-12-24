@@ -596,4 +596,144 @@ defmodule ExOpenAI.Fixtures do
       }
     }
   end
+
+  # ===========================================================================
+  # Audio
+  # ===========================================================================
+
+  # Raw audio bytes as returned by POST /audio/speech (opaque to the client;
+  # shaped like a small MP3 frame).
+  def sample_speech_audio, do: <<0xFF, 0xFB, 0x90, 0x00, 0x4B, 0xE0, 0x1C, 0x8A>>
+
+  # -- Speech streaming events (SSE, "stream" => true) --
+
+  def sample_speech_delta_event(audio) do
+    %{"type" => "speech.audio.delta", "audio" => audio}
+  end
+
+  def sample_speech_done_event do
+    %{
+      "type" => "speech.audio.done",
+      "usage" => %{
+        "input_tokens" => 5,
+        "input_token_details" => %{"text_tokens" => 5},
+        "output_tokens" => 24,
+        "output_token_details" => %{"audio_tokens" => 24},
+        "total_tokens" => 29
+      }
+    }
+  end
+
+  # SSE wire format for a speech stream: one `data:` frame per event,
+  # terminated by the `[DONE]` sentinel. Speech events carry their type in
+  # the JSON body, so no `event:` prefix is sent.
+  def sample_speech_sse_wire(events) do
+    body = Enum.map_join(events, fn event -> "data: #{Jason.encode!(event)}\n\n" end)
+    body <> "data: [DONE]\n\n"
+  end
+
+  # -- Transcriptions --
+
+  def sample_transcription_text do
+    "Imagine the wildest idea that you've ever had."
+  end
+
+  def sample_transcription do
+    %{
+      "text" => sample_transcription_text(),
+      "usage" => %{
+        "type" => "tokens",
+        "input_tokens" => 14,
+        "input_token_details" => %{"text_tokens" => 10, "audio_tokens" => 4},
+        "output_tokens" => 16,
+        "total_tokens" => 30
+      }
+    }
+  end
+
+  def sample_transcript_text_delta_event(delta) do
+    %{"type" => "transcript.text.delta", "delta" => delta}
+  end
+
+  def sample_transcript_text_done_event do
+    %{
+      "type" => "transcript.text.done",
+      "text" => sample_transcription_text(),
+      "usage" => %{
+        "type" => "tokens",
+        "input_tokens" => 14,
+        "input_token_details" => %{"text_tokens" => 10, "audio_tokens" => 4},
+        "output_tokens" => 31,
+        "total_tokens" => 45
+      }
+    }
+  end
+
+  # SSE wire format for a transcription stream: one `data:` frame per event,
+  # terminated by the `[DONE]` sentinel.
+  def sample_transcription_sse_wire(events) do
+    body = Enum.map_join(events, fn event -> "data: #{Jason.encode!(event)}\n\n" end)
+    body <> "data: [DONE]\n\n"
+  end
+
+  # POST /audio/transcriptions rejects undecodable or missing audio (400).
+  def sample_audio_file_error do
+    %{
+      "error" => %{
+        "message" => "The audio file could not be decoded",
+        "type" => "invalid_request_error",
+        "code" => "invalid_file"
+      }
+    }
+  end
+
+  # -- Voice consents --
+
+  def sample_voice_consent do
+    %{
+      "object" => "audio.voice_consent",
+      "id" => "cons_test_1234",
+      "name" => "Jane Doe consent",
+      "language" => "en-US",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  def sample_voice_consent_list do
+    %{
+      "object" => "list",
+      "data" => [sample_voice_consent()],
+      "first_id" => "cons_test_1234",
+      "last_id" => "cons_test_1234",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_voice_consent do
+    %{
+      "object" => "audio.voice_consent",
+      "id" => "cons_test_1234",
+      "deleted" => true
+    }
+  end
+
+  # -- Voices --
+
+  def sample_voice do
+    %{
+      "object" => "audio.voice",
+      "id" => "voice_test_1234",
+      "type" => "prompt",
+      "name" => "Warm narrator",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  def sample_deleted_voice do
+    %{
+      "id" => "voice_test_1234",
+      "object" => "audio.voice.deleted",
+      "deleted" => true
+    }
+  end
 end

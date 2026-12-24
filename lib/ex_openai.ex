@@ -11,8 +11,9 @@ defmodule ExOpenAI do
   (see the README roadmap), and each phase adds its top-level delegates
   here; the Responses API (`ExOpenAI.Responses`), the Chat Completions API
   (`ExOpenAI.Chat`), the Conversations API (`ExOpenAI.Conversations`),
-  Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`) and
-  Moderations (`ExOpenAI.Moderations`) are implemented (Phase 1).
+  Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`),
+  Moderations (`ExOpenAI.Moderations`) and Audio (`ExOpenAI.Audio`) are
+  implemented (Phases 1–2).
 
   ## Usage
 
@@ -34,6 +35,15 @@ defmodule ExOpenAI do
           "messages" => [ExOpenAI.Chat.user_message("Hello")]
         })
 
+      {:ok, mp3} =
+        ExOpenAI.Audio.create_speech(client, %{
+          "model" => "gpt-4o-mini-tts",
+          "input" => "Hello from OpenAI",
+          "voice" => "alloy"
+        })
+
+      ExOpenAI.Audio.save(mp3, "hello.mp3")
+
   ## Configuration
 
   All configuration is optional; sensible defaults are provided:
@@ -47,7 +57,16 @@ defmodule ExOpenAI do
 
   @version Mix.Project.config()[:version]
 
-  alias ExOpenAI.{Chat, Client, Conversations, Embeddings, Models, Moderations, Responses}
+  alias ExOpenAI.{
+    Audio,
+    Chat,
+    Client,
+    Conversations,
+    Embeddings,
+    Models,
+    Moderations,
+    Responses
+  }
 
   @doc """
   Returns the library version.
@@ -543,4 +562,121 @@ defmodule ExOpenAI do
   """
   @spec create_moderation(Client.client(), map(), keyword()) :: Client.response()
   defdelegate create_moderation(client, params, opts \\ []), to: Moderations, as: :create
+
+  # ---------------------------------------------------------------------------
+  # Audio API (/audio) — see ExOpenAI.Audio
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Synthesizes speech (`POST /audio/speech`); returns raw audio bytes, or
+  parsed SSE event maps when `"stream" => true`.
+
+  See `ExOpenAI.Audio.create_speech/3`.
+  """
+  @spec create_speech(Client.client(), map(), keyword()) ::
+          {:ok, binary()} | {:ok, [map()]} | {:error, term()}
+  defdelegate create_speech(client, params, opts \\ []), to: Audio, as: :create_speech
+
+  @doc """
+  Streams speech synthesis, invoking `callback` per SSE event
+  (`POST /audio/speech` with `"stream" => true`).
+
+  See `ExOpenAI.Audio.stream_speech/4`.
+  """
+  @spec stream_speech(Client.client(), map(), (map() -> any()), keyword()) ::
+          :ok | {:error, term()}
+  defdelegate stream_speech(client, params, callback, opts \\ []), to: Audio, as: :stream_speech
+
+  @doc """
+  Transcribes audio to text (`POST /audio/transcriptions`, multipart).
+
+  See `ExOpenAI.Audio.create_transcription/4`.
+  """
+  @spec create_transcription(Client.client(), Audio.audio_source(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_transcription(client, source, params \\ %{}, opts \\ []),
+    to: Audio,
+    as: :create_transcription
+
+  @doc """
+  Creates a voice consent from an uploaded recording
+  (`POST /audio/voice_consents`, multipart).
+
+  See `ExOpenAI.Audio.create_voice_consent/4`.
+  """
+  @spec create_voice_consent(Client.client(), Audio.audio_source(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_voice_consent(client, source, params \\ %{}, opts \\ []),
+    to: Audio,
+    as: :create_voice_consent
+
+  @doc """
+  Lists voice consents (`GET /audio/voice_consents`).
+
+  See `ExOpenAI.Audio.list_voice_consents/2`.
+  """
+  @spec list_voice_consents(Client.client(), keyword()) :: Client.response()
+  defdelegate list_voice_consents(client, opts \\ []), to: Audio, as: :list_voice_consents
+
+  @doc """
+  Retrieves a voice consent (`GET /audio/voice_consents/{consent_id}`).
+
+  See `ExOpenAI.Audio.get_voice_consent/3`.
+  """
+  @spec get_voice_consent(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_voice_consent(client, consent_id, opts \\ []), to: Audio, as: :get_voice_consent
+
+  @doc """
+  Updates a voice consent's label (`POST /audio/voice_consents/{consent_id}`).
+
+  See `ExOpenAI.Audio.update_voice_consent/4`.
+  """
+  @spec update_voice_consent(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_voice_consent(client, consent_id, params, opts \\ []),
+    to: Audio,
+    as: :update_voice_consent
+
+  @doc """
+  Deletes a voice consent (`DELETE /audio/voice_consents/{consent_id}`).
+
+  See `ExOpenAI.Audio.delete_voice_consent/3`.
+  """
+  @spec delete_voice_consent(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_voice_consent(client, consent_id, opts \\ []),
+    to: Audio,
+    as: :delete_voice_consent
+
+  @doc """
+  Creates a custom voice (`POST /audio/voices`); pass `audio_sample:` for
+  consent voices, otherwise `params` is a JSON prompt-voice body.
+
+  See `ExOpenAI.Audio.create_voice/3`.
+  """
+  @spec create_voice(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_voice(client, params, opts \\ []), to: Audio, as: :create_voice
+
+  @doc """
+  Deletes a custom voice (`DELETE /audio/voices/{voice_id}`).
+
+  See `ExOpenAI.Audio.delete_voice/3`.
+  """
+  @spec delete_voice(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_voice(client, voice_id, opts \\ []), to: Audio, as: :delete_voice
+
+  @doc """
+  Writes raw audio bytes (e.g. from `create_speech/3`) to `path`.
+
+  See `ExOpenAI.Audio.save/2`.
+  """
+  @spec save(binary(), Path.t()) :: :ok | {:error, term()}
+  defdelegate save(audio, path), to: Audio
+
+  @doc """
+  Extracts the transcript text from a `create_transcription/4` response.
+
+  See `ExOpenAI.Audio.extract_transcript/1`.
+  """
+  @spec extract_transcript(map()) :: String.t() | nil
+  defdelegate extract_transcript(response), to: Audio
 end

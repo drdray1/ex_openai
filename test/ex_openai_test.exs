@@ -495,4 +495,215 @@ defmodule ExOpenAITest do
       assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
     end
   end
+
+  describe "Audio delegates" do
+    # Responds with raw bytes of the given content type (audio, plain text).
+    defp stub_raw(content_type, body) do
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+
+        conn
+        |> Plug.Conn.put_resp_content_type(content_type)
+        |> Plug.Conn.send_resp(200, body)
+      end)
+    end
+
+    # Streams `wire` as a chunked SSE body.
+    defp stub_sse(wire) do
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+
+        conn =
+          conn
+          |> Plug.Conn.put_resp_content_type("text/event-stream")
+          |> Plug.Conn.send_chunked(200)
+
+        {:ok, conn} = Plug.Conn.chunk(conn, wire)
+        conn
+      end)
+    end
+
+    defp speech_params do
+      %{
+        "model" => "gpt-4o-mini-tts",
+        "input" => "Say hi",
+        "voice" => "alloy"
+      }
+    end
+
+    test "create_speech reaches the API and returns raw audio bytes" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_raw("audio/mpeg", Fixtures.sample_speech_audio())
+
+      assert {:ok, audio} = ExOpenAI.create_speech(client, speech_params())
+      assert audio == Fixtures.sample_speech_audio()
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/speech"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "stream_speech delegates and delivers events to the callback" do
+      client = Fixtures.test_client(@stub_name)
+      parent = self()
+
+      stub_sse(
+        Fixtures.sample_speech_sse_wire([
+          Fixtures.sample_speech_delta_event("aGVsbG8="),
+          Fixtures.sample_speech_done_event()
+        ])
+      )
+
+      assert :ok =
+               ExOpenAI.stream_speech(client, speech_params(), fn event ->
+                 send(parent, {:chunk, event})
+               end)
+
+      assert_receive {:chunk, %{"type" => "speech.audio.delta"}}
+      assert_receive {:chunk, %{"type" => "speech.audio.done"}}
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/speech"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "create_transcription delegates and uploads multipart audio" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_transcription())
+
+      source = {:content, Fixtures.sample_speech_audio(), "meeting.wav"}
+
+      assert {:ok, %{"text" => _text}} =
+               ExOpenAI.create_transcription(client, source, %{"model" => "gpt-transcribe"})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/transcriptions"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="file"; filename="meeting.wav")
+    end
+
+    test "voice consent delegates reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_voice_consent_list())
+
+      assert {:ok, %{"object" => "list"}} = ExOpenAI.list_voice_consents(client)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/audio/voice_consents"
+
+      stub_json(Fixtures.sample_voice_consent())
+
+      assert {:ok, %{"id" => "cons_test_1234"}} =
+               ExOpenAI.get_voice_consent(client, "cons_test_1234")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/audio/voice_consents/cons_test_1234"
+
+      stub_json(Fixtures.sample_voice_consent())
+
+      assert {:ok, %{"id" => "cons_test_1234"}} =
+               ExOpenAI.update_voice_consent(client, "cons_test_1234", %{"name" => "Renamed"})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/voice_consents/cons_test_1234"
+
+      stub_json(Fixtures.sample_deleted_voice_consent())
+
+      assert {:ok, %{"deleted" => true}} =
+               ExOpenAI.delete_voice_consent(client, "cons_test_1234")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/audio/voice_consents/cons_test_1234"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "create_voice_consent delegates and uploads the recording" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_voice_consent())
+
+      assert {:ok, %{"id" => "cons_test_1234"}} =
+               ExOpenAI.create_voice_consent(
+                 client,
+                 {"consent.wav", Fixtures.sample_speech_audio()},
+                 %{"name" => "Jane Doe consent", "language" => "en-US"}
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/voice_consents"
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="recording"; filename="consent.wav")
+    end
+
+    test "voice delegates reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_voice())
+
+      assert {:ok, %{"id" => "voice_test_1234"}} =
+               ExOpenAI.create_voice(client, %{
+                 "type" => "prompt",
+                 "name" => "Warm narrator",
+                 "prompt" => "A warm late-night radio voice"
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/voices"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      # The audio_sample option switches the request to multipart.
+      stub_json(Fixtures.sample_voice())
+
+      assert {:ok, _voice} =
+               ExOpenAI.create_voice(
+                 client,
+                 %{"name" => "Sample voice", "consent" => "cons_test_1234"},
+                 audio_sample: {"sample.wav", Fixtures.sample_speech_audio()}
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/audio/voices"
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="audio_sample"; filename="sample.wav")
+
+      stub_json(Fixtures.sample_deleted_voice())
+
+      assert {:ok, %{"deleted" => true}} = ExOpenAI.delete_voice(client, "voice_test_1234")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/audio/voices/voice_test_1234"
+    end
+
+    test "save and extract_transcript delegate to ExOpenAI.Audio" do
+      path = Path.join(System.tmp_dir!(), "ex_openai_facade_audio_test.mp3")
+
+      try do
+        assert :ok = ExOpenAI.save(Fixtures.sample_speech_audio(), path)
+        assert File.read!(path) == Fixtures.sample_speech_audio()
+      after
+        File.rm(path)
+      end
+
+      assert ExOpenAI.extract_transcript(%{"text" => "hello"}) == "hello"
+      assert ExOpenAI.extract_transcript(%{}) == nil
+    end
+  end
 end
