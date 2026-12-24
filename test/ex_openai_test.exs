@@ -223,4 +223,133 @@ defmodule ExOpenAITest do
       assert ExOpenAI.extract_output_text(%{"status" => "queued"}) == nil
     end
   end
+
+  describe "Chat Completions delegates" do
+    defp chat_params do
+      %{
+        "model" => "gpt-4o-mini",
+        "messages" => [
+          ExOpenAI.Chat.user_message("Say hi")
+        ]
+      }
+    end
+
+    test "create_chat_completion, get_chat_completion, update_chat_completion, delete_chat_completion, list_chat_completions and list_chat_completion_messages reach the API" do
+      client = Fixtures.test_client(@stub_name)
+      params = chat_params()
+
+      stub_json(Fixtures.sample_chat_completion())
+      assert {:ok, _completion} = ExOpenAI.create_chat_completion(client, params)
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/chat/completions"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_chat_completion())
+      assert {:ok, _completion} = ExOpenAI.get_chat_completion(client, "chatcmpl-test-123")
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/chat/completions/chatcmpl-test-123"
+
+      stub_json(Fixtures.sample_chat_completion())
+
+      assert {:ok, _completion} =
+               ExOpenAI.update_chat_completion(client, "chatcmpl-test-123", %{
+                 "metadata" => %{"ticket" => "support-123"}
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/chat/completions/chatcmpl-test-123"
+
+      stub_json(Fixtures.sample_chat_completions_list())
+      assert {:ok, %{"object" => "list"}} = ExOpenAI.list_chat_completions(client)
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/chat/completions"
+
+      stub_json(Fixtures.sample_deleted_chat_completion())
+
+      assert {:ok, %{"deleted" => true}} =
+               ExOpenAI.delete_chat_completion(client, "chatcmpl-test-123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/chat/completions/chatcmpl-test-123"
+
+      stub_json(Fixtures.sample_chat_completion_messages())
+
+      assert {:ok, %{"object" => "list"}} =
+               ExOpenAI.list_chat_completion_messages(client, "chatcmpl-test-123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/chat/completions/chatcmpl-test-123/messages"
+    end
+
+    test "stream_chat_completion delegates to Chat.stream/4" do
+      client = Fixtures.test_client(@stub_name)
+
+      wire =
+        Fixtures.sample_chat_sse_wire([
+          Fixtures.sample_stream_chunk_role(),
+          Fixtures.sample_stream_chunk_content("Hello"),
+          Fixtures.sample_stream_chunk_done()
+        ])
+
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+
+        conn =
+          conn
+          |> Plug.Conn.put_resp_content_type("text/event-stream")
+          |> Plug.Conn.send_chunked(200)
+
+        {:ok, conn} = Plug.Conn.chunk(conn, wire)
+        conn
+      end)
+
+      parent = self()
+
+      assert :ok =
+               ExOpenAI.stream_chat_completion(
+                 client,
+                 chat_params(),
+                 fn chunk -> send(parent, {:chunk, chunk}) end,
+                 include_usage: true
+               )
+
+      assert_receive {:chunk, %{"choices" => [%{"delta" => %{"content" => "Hello"}}]}}
+      assert_receive {:chunk, %{"choices" => [%{"finish_reason" => "stop"}]}}
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/chat/completions"
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      body = Jason.decode!(body)
+      assert body["stream"] == true
+      assert body["stream_options"] == %{"include_usage" => true}
+    end
+
+    test "message builder and extraction delegates reach ExOpenAI.Chat" do
+      assert ExOpenAI.user_message("Hello") == %{"role" => "user", "content" => "Hello"}
+      assert ExOpenAI.system_message("Be nice.") == %{"role" => "system", "content" => "Be nice."}
+
+      assert ExOpenAI.developer_message("Be terse.") ==
+               %{"role" => "developer", "content" => "Be terse."}
+
+      assert ExOpenAI.assistant_message("Hi.") == %{"role" => "assistant", "content" => "Hi."}
+
+      assert ExOpenAI.tool_result_message("call_1", "ok") ==
+               %{"role" => "tool", "tool_call_id" => "call_1", "content" => "ok"}
+
+      completion = Fixtures.sample_chat_completion()
+
+      assert ExOpenAI.extract_content(completion) == "Hello from a stubbed OpenAI."
+      assert ExOpenAI.extract_tool_calls(completion) == []
+      assert ExOpenAI.extract_usage(completion)["total_tokens"] == 16
+      assert ExOpenAI.extract_finish_reason(completion) == "stop"
+    end
+  end
 end

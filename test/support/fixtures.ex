@@ -126,6 +126,96 @@ defmodule ExOpenAI.Fixtures do
     |> Enum.join()
   end
 
+  # A final usage-only chunk: with "stream_options" => %{"include_usage" => true}
+  # the API sends token usage in a chunk whose "choices" is empty.
+  def sample_stream_chunk_usage(
+        usage \\ %{
+          "prompt_tokens" => 9,
+          "completion_tokens" => 7,
+          "total_tokens" => 16
+        }
+      ) do
+    %{
+      "id" => "chatcmpl-stream",
+      "object" => "chat.completion.chunk",
+      "created" => 1_234_567_890,
+      "model" => "gpt-4o-mini",
+      "choices" => [],
+      "usage" => usage
+    }
+  end
+
+  # A tool-call delta chunk: tool-call fragments stream in as
+  # "delta" => %{"tool_calls" => [%{"function" => %{"name" => ..., "arguments" => ...}}]}.
+  def sample_stream_chunk_tool_call(name, arguments) do
+    %{
+      "id" => "chatcmpl-stream",
+      "object" => "chat.completion.chunk",
+      "created" => 1_234_567_890,
+      "model" => "gpt-4o-mini",
+      "choices" => [
+        %{
+          "delta" => %{
+            "tool_calls" => [
+              %{
+                "index" => 0,
+                "id" => "call_test_123",
+                "type" => "function",
+                "function" => %{"name" => name, "arguments" => arguments}
+              }
+            ]
+          },
+          "index" => 0,
+          "finish_reason" => nil
+        }
+      ]
+    }
+  end
+
+  # An error frame sent mid-stream (the API sends "error" payloads as SSE
+  # data too, not just HTTP error statuses).
+  def sample_stream_error_event(message) do
+    %{
+      "error" => %{
+        "message" => message,
+        "type" => "server_error",
+        "code" => "server_error",
+        "param" => nil
+      }
+    }
+  end
+
+  # SSE wire format for a Chat Completions stream: plain `data:` frames
+  # (no `event:` lines) terminated by the `[DONE]` sentinel.
+  def sample_chat_sse_wire(chunks) do
+    body = Enum.map_join(chunks, fn chunk -> "data: #{Jason.encode!(chunk)}\n\n" end)
+    body <> "data: [DONE]\n\n"
+  end
+
+  # Stored-completions payloads (GET/list/POST/DELETE /chat/completions*).
+
+  def sample_chat_completions_list do
+    %{"object" => "list", "data" => [sample_chat_completion()]}
+  end
+
+  def sample_chat_completion_messages do
+    %{
+      "object" => "list",
+      "data" => [
+        %{"role" => "user", "content" => "Say hi"},
+        %{"role" => "assistant", "content" => "Hello from a stubbed OpenAI."}
+      ]
+    }
+  end
+
+  def sample_deleted_chat_completion do
+    %{
+      "id" => "chatcmpl-test-123",
+      "object" => "chat.completion.deleted",
+      "deleted" => true
+    }
+  end
+
   # ===========================================================================
   # Responses API
   # ===========================================================================
