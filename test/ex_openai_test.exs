@@ -1208,4 +1208,78 @@ defmodule ExOpenAITest do
                ExOpenAI.handle_image_response({:error, :closed})
     end
   end
+
+  describe "Batches delegates" do
+    test "create_batch reaches the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_batch("in_progress"))
+
+      params = %{
+        "input_file_id" => "file_test_456",
+        "endpoint" => "/v1/chat/completions",
+        "completion_window" => "24h"
+      }
+
+      assert {:ok, %{"id" => "batch_test_123"}} = ExOpenAI.create_batch(client, params)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/batches"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+      assert read_json_body(conn) == params
+    end
+
+    test "list_batches and get_batch delegate with the right paths" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_batches_list())
+
+      assert {:ok, %{"data" => [%{"id" => "batch_test_123"}]}} =
+               ExOpenAI.list_batches(client, params: [after: "batch_before", limit: 20])
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/batches"
+      assert conn.query_string =~ "after=batch_before"
+      assert conn.query_string =~ "limit=20"
+
+      stub_json(Fixtures.sample_batch())
+
+      assert {:ok, %{"id" => "batch_test_123"}} = ExOpenAI.get_batch(client, "batch_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/batches/batch_test_123"
+    end
+
+    test "cancel_batch and await_batch delegate" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_batch("cancelled"))
+
+      assert {:ok, %{"status" => "cancelled"}} = ExOpenAI.cancel_batch(client, "batch_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/batches/batch_test_123/cancel"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_completed_batch())
+
+      assert {:ok, %{"status" => "completed"}} =
+               ExOpenAI.await_batch(client, "batch_test_123", poll_interval: 0)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/batches/batch_test_123"
+    end
+
+    test "extract_batches delegates to ExOpenAI.Batches" do
+      assert [%{"id" => "batch-1"}] =
+               ExOpenAI.extract_batches(%{"data" => [%{"id" => "batch-1"}]})
+
+      assert ExOpenAI.extract_batches(%{}) == []
+    end
+  end
 end
