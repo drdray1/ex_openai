@@ -17,9 +17,11 @@ defmodule ExOpenAI do
   (`ExOpenAI.VectorStores`), Images (`ExOpenAI.Images`), Batches
   (`ExOpenAI.Batches`), the Realtime API and its WebSocket session
   (`ExOpenAI.Realtime`, `ExOpenAI.Realtime.Connection`), the agent
-  Live API (`ExOpenAI.Live`), Webhooks (`ExOpenAI.Webhooks`), and the
+  Live API (`ExOpenAI.Live`), Webhooks (`ExOpenAI.Webhooks`), the
   Agents API (`ExOpenAI.Agents` and the `ExOpenAI.Agents.*`
-  sub-modules) are implemented.
+  sub-modules), and Containers, Skills, ChatKit, and Vaults
+  (`ExOpenAI.Containers`, `ExOpenAI.Skills`, `ExOpenAI.ChatKit`,
+  `ExOpenAI.Vaults`) are implemented.
 
   ## Usage
 
@@ -76,7 +78,9 @@ defmodule ExOpenAI do
     Audio,
     Batches,
     Chat,
+    ChatKit,
     Client,
+    Containers,
     Conversations,
     Embeddings,
     Files,
@@ -86,7 +90,9 @@ defmodule ExOpenAI do
     Moderations,
     Realtime,
     Responses,
+    Skills,
     Uploads,
+    Vaults,
     VectorStores,
     Webhooks
   }
@@ -2363,4 +2369,385 @@ defmodule ExOpenAI do
               ),
               to: Sessions,
               as: :list_subagent_turn_items
+
+  # ---------------------------------------------------------------------------
+  # Containers API (/containers) — see ExOpenAI.Containers
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists containers (`GET /containers`); query parameters pass through
+  `params:`.
+
+  See `ExOpenAI.Containers.list/2`.
+  """
+  @spec list_containers(Client.client(), keyword()) :: Client.response()
+  defdelegate list_containers(client, opts \\ []), to: Containers, as: :list
+
+  @doc """
+  Creates a container (`POST /containers`); `params` carries the
+  container configuration ("name", ...).
+
+  See `ExOpenAI.Containers.create/3`.
+  """
+  @spec create_container(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_container(client, params, opts \\ []), to: Containers, as: :create
+
+  @doc """
+  Retrieves a container (`GET /containers/{container_id}`).
+
+  See `ExOpenAI.Containers.retrieve/3`.
+  """
+  @spec retrieve_container(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_container(client, container_id, opts \\ []), to: Containers, as: :retrieve
+
+  @doc """
+  Deletes a container (`DELETE /containers/{container_id}`).
+
+  See `ExOpenAI.Containers.delete/3`.
+  """
+  @spec delete_container(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_container(client, container_id, opts \\ []), to: Containers, as: :delete
+
+  @doc """
+  Creates a container file (`POST /containers/{container_id}/files`);
+  `params` is the JSON body, or pass a `:file` source to upload as
+  multipart.
+
+  See `ExOpenAI.Containers.create_file/4`.
+  """
+  @spec create_container_file(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_container_file(client, container_id, params \\ %{}, opts \\ []),
+    to: Containers,
+    as: :create_file
+
+  @doc """
+  Lists a container's files (`GET /containers/{container_id}/files`).
+
+  See `ExOpenAI.Containers.list_files/3`.
+  """
+  @spec list_container_files(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_container_files(client, container_id, opts \\ []),
+    to: Containers,
+    as: :list_files
+
+  @doc """
+  Retrieves a container file's metadata
+  (`GET /containers/{container_id}/files/{file_id}`).
+
+  See `ExOpenAI.Containers.retrieve_file/4`.
+  """
+  @spec retrieve_container_file(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_container_file(client, container_id, file_id, opts \\ []),
+    to: Containers,
+    as: :retrieve_file
+
+  @doc """
+  Deletes a container file
+  (`DELETE /containers/{container_id}/files/{file_id}`).
+
+  See `ExOpenAI.Containers.delete_file/4`.
+  """
+  @spec delete_container_file(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_container_file(client, container_id, file_id, opts \\ []),
+    to: Containers,
+    as: :delete_file
+
+  @doc """
+  Downloads a container file's content as raw bytes
+  (`GET /containers/{container_id}/files/{file_id}/content`).
+
+  See `ExOpenAI.Containers.content/4`.
+  """
+  @spec download_container_file(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate download_container_file(client, container_id, file_id, opts \\ []),
+    to: Containers,
+    as: :content
+
+  # ---------------------------------------------------------------------------
+  # Skills API (/skills) — see ExOpenAI.Skills
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a skill (`POST /skills`); `params` is the JSON body, or pass a
+  `:file` source to upload as multipart.
+
+  See `ExOpenAI.Skills.create/3`.
+  """
+  @spec create_skill(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_skill(client, params \\ %{}, opts \\ []), to: Skills, as: :create
+
+  @doc """
+  Lists skills (`GET /skills`); query parameters pass through `params:`.
+
+  See `ExOpenAI.Skills.list/2`.
+  """
+  @spec list_skills(Client.client(), keyword()) :: Client.response()
+  defdelegate list_skills(client, opts \\ []), to: Skills, as: :list
+
+  @doc """
+  Retrieves a skill (`GET /skills/{skill_id}`).
+
+  See `ExOpenAI.Skills.retrieve/3`.
+  """
+  @spec retrieve_skill(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_skill(client, skill_id, opts \\ []), to: Skills, as: :retrieve
+
+  @doc """
+  Deletes a skill (`DELETE /skills/{skill_id}`).
+
+  See `ExOpenAI.Skills.delete/3`.
+  """
+  @spec delete_skill(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_skill(client, skill_id, opts \\ []), to: Skills, as: :delete
+
+  @doc """
+  Updates a skill's default version (`POST /skills/{skill_id}`);
+  `params` carries `"default_version"`.
+
+  See `ExOpenAI.Skills.update_default_version/4`.
+  """
+  @spec update_skill_default_version(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_skill_default_version(client, skill_id, params, opts \\ []),
+    to: Skills,
+    as: :update_default_version
+
+  @doc """
+  Downloads a skill's content as raw bytes
+  (`GET /skills/{skill_id}/content`).
+
+  See `ExOpenAI.Skills.content/3`.
+  """
+  @spec get_skill_content(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_skill_content(client, skill_id, opts \\ []), to: Skills, as: :content
+
+  @doc """
+  Creates a skill version (`POST /skills/{skill_id}/versions`); `params`
+  is the JSON body, or pass a `:file` source to upload as multipart.
+
+  See `ExOpenAI.Skills.create_version/4`.
+  """
+  @spec create_skill_version(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_skill_version(client, skill_id, params \\ %{}, opts \\ []),
+    to: Skills,
+    as: :create_version
+
+  @doc """
+  Lists a skill's versions (`GET /skills/{skill_id}/versions`).
+
+  See `ExOpenAI.Skills.list_versions/3`.
+  """
+  @spec list_skill_versions(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_skill_versions(client, skill_id, opts \\ []), to: Skills, as: :list_versions
+
+  @doc """
+  Retrieves a skill version
+  (`GET /skills/{skill_id}/versions/{version}`).
+
+  See `ExOpenAI.Skills.retrieve_version/4`.
+  """
+  @spec get_skill_version(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_skill_version(client, skill_id, version, opts \\ []),
+    to: Skills,
+    as: :retrieve_version
+
+  @doc """
+  Deletes a skill version
+  (`DELETE /skills/{skill_id}/versions/{version}`).
+
+  See `ExOpenAI.Skills.delete_version/4`.
+  """
+  @spec delete_skill_version(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_skill_version(client, skill_id, version, opts \\ []),
+    to: Skills,
+    as: :delete_version
+
+  @doc """
+  Downloads a skill version's content as raw bytes
+  (`GET /skills/{skill_id}/versions/{version}/content`).
+
+  See `ExOpenAI.Skills.version_content/4`.
+  """
+  @spec get_skill_version_content(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_skill_version_content(client, skill_id, version, opts \\ []),
+    to: Skills,
+    as: :version_content
+
+  # ---------------------------------------------------------------------------
+  # ChatKit API (/chatkit) — see ExOpenAI.ChatKit
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a ChatKit session (`POST /chatkit/sessions`); `params` carries
+  the session configuration ("workflow", ...).
+
+  See `ExOpenAI.ChatKit.create_session/3`.
+  """
+  @spec create_chatkit_session(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_chatkit_session(client, params, opts \\ []), to: ChatKit, as: :create_session
+
+  @doc """
+  Cancels a ChatKit session
+  (`POST /chatkit/sessions/{session_id}/cancel`).
+
+  See `ExOpenAI.ChatKit.cancel_session/3`.
+  """
+  @spec cancel_chatkit_session(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate cancel_chatkit_session(client, session_id, opts \\ []),
+    to: ChatKit,
+    as: :cancel_session
+
+  @doc """
+  Lists ChatKit threads (`GET /chatkit/threads`); query parameters pass
+  through `params:`.
+
+  See `ExOpenAI.ChatKit.list_threads/2`.
+  """
+  @spec list_chatkit_threads(Client.client(), keyword()) :: Client.response()
+  defdelegate list_chatkit_threads(client, opts \\ []), to: ChatKit, as: :list_threads
+
+  @doc """
+  Retrieves a ChatKit thread (`GET /chatkit/threads/{thread_id}`).
+
+  See `ExOpenAI.ChatKit.retrieve_thread/3`.
+  """
+  @spec retrieve_chatkit_thread(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_chatkit_thread(client, thread_id, opts \\ []),
+    to: ChatKit,
+    as: :retrieve_thread
+
+  @doc """
+  Deletes a ChatKit thread (`DELETE /chatkit/threads/{thread_id}`).
+
+  See `ExOpenAI.ChatKit.delete_thread/3`.
+  """
+  @spec delete_chatkit_thread(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_chatkit_thread(client, thread_id, opts \\ []),
+    to: ChatKit,
+    as: :delete_thread
+
+  @doc """
+  Lists a ChatKit thread's items
+  (`GET /chatkit/threads/{thread_id}/items`).
+
+  See `ExOpenAI.ChatKit.list_thread_items/3`.
+  """
+  @spec list_chatkit_thread_items(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_chatkit_thread_items(client, thread_id, opts \\ []),
+    to: ChatKit,
+    as: :list_thread_items
+
+  # ---------------------------------------------------------------------------
+  # Vaults API (/vaults) — see ExOpenAI.Vaults
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists vaults (`GET /vaults`); query parameters pass through `params:`.
+
+  See `ExOpenAI.Vaults.list/2`.
+  """
+  @spec list_vaults(Client.client(), keyword()) :: Client.response()
+  defdelegate list_vaults(client, opts \\ []), to: Vaults, as: :list
+
+  @doc """
+  Creates a vault (`POST /vaults`); `params` carries the vault fields
+  ("name", ...).
+
+  See `ExOpenAI.Vaults.create/3`.
+  """
+  @spec create_vault(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_vault(client, params, opts \\ []), to: Vaults, as: :create
+
+  @doc """
+  Retrieves a vault (`GET /vaults/{vault_id}`).
+
+  See `ExOpenAI.Vaults.retrieve/3`.
+  """
+  @spec retrieve_vault(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate retrieve_vault(client, vault_id, opts \\ []), to: Vaults, as: :retrieve
+
+  @doc """
+  Updates a vault (`POST /vaults/{vault_id}`); `params` carries the
+  fields to change.
+
+  See `ExOpenAI.Vaults.update/4`.
+  """
+  @spec update_vault(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_vault(client, vault_id, params, opts \\ []), to: Vaults, as: :update
+
+  @doc """
+  Deletes a vault (`DELETE /vaults/{vault_id}`).
+
+  See `ExOpenAI.Vaults.delete/3`.
+  """
+  @spec delete_vault(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_vault(client, vault_id, opts \\ []), to: Vaults, as: :delete
+
+  @doc """
+  Lists a vault's credentials (`GET /vaults/{vault_id}/credentials`).
+
+  See `ExOpenAI.Vaults.list_credentials/3`.
+  """
+  @spec list_vault_credentials(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_vault_credentials(client, vault_id, opts \\ []),
+    to: Vaults,
+    as: :list_credentials
+
+  @doc """
+  Creates a vault credential
+  (`POST /vaults/{vault_id}/credentials`); `params` carries the
+  credential fields ("name", "value").
+
+  See `ExOpenAI.Vaults.create_credential/4`.
+  """
+  @spec create_vault_credential(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_vault_credential(client, vault_id, params, opts \\ []),
+    to: Vaults,
+    as: :create_credential
+
+  @doc """
+  Retrieves a vault credential
+  (`GET /vaults/{vault_id}/credentials/{credential_id}`).
+
+  See `ExOpenAI.Vaults.retrieve_credential/4`.
+  """
+  @spec retrieve_vault_credential(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate retrieve_vault_credential(client, vault_id, credential_id, opts \\ []),
+    to: Vaults,
+    as: :retrieve_credential
+
+  @doc """
+  Rotates (updates) a vault credential
+  (`POST /vaults/{vault_id}/credentials/{credential_id}`); `params`
+  carries the replacement fields ("value").
+
+  See `ExOpenAI.Vaults.rotate_credential/5`.
+  """
+  @spec rotate_vault_credential(Client.client(), String.t(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate rotate_vault_credential(client, vault_id, credential_id, params, opts \\ []),
+    to: Vaults,
+    as: :rotate_credential
+
+  @doc """
+  Deletes a vault credential
+  (`DELETE /vaults/{vault_id}/credentials/{credential_id}`).
+
+  See `ExOpenAI.Vaults.delete_credential/4`.
+  """
+  @spec delete_vault_credential(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_vault_credential(client, vault_id, credential_id, opts \\ []),
+    to: Vaults,
+    as: :delete_credential
 end

@@ -2065,4 +2065,361 @@ defmodule ExOpenAI.Fixtures do
     body = Enum.map_join(events, fn event -> "data: #{Jason.encode!(event)}\n\n" end)
     body <> "data: [DONE]\n\n"
   end
+
+  # ===========================================================================
+  # Containers (ExOpenAI.Containers)
+  # ===========================================================================
+
+  # Container object as returned by POST /containers and
+  # GET /containers/{id}: an idle container between runs.
+  def sample_container do
+    %{
+      "id" => "container_test_123",
+      "object" => "container",
+      "created_at" => 1_734_220_800,
+      "name" => "analysis sandbox",
+      "status" => "idle",
+      "expires_after" => %{"anchor" => "last_active_at", "minutes" => 60},
+      "template" => nil
+    }
+  end
+
+  def sample_containers_list do
+    %{
+      "object" => "list",
+      "data" => [sample_container()],
+      "first_id" => "container_test_123",
+      "last_id" => "container_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_container do
+    %{
+      "id" => "container_test_123",
+      "object" => "container.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Container file object as returned by POST /containers/{id}/files,
+  # GET .../files and GET .../files/{file_id}.
+  def sample_container_file do
+    %{
+      "id" => "cfile_test_123",
+      "object" => "container.file",
+      "container" => "container_test_123",
+      "created_at" => 1_734_220_800,
+      "path" => "input.jsonl"
+    }
+  end
+
+  def sample_container_files_list do
+    %{
+      "object" => "list",
+      "data" => [sample_container_file()],
+      "first_id" => "cfile_test_123",
+      "last_id" => "cfile_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_container_file do
+    %{
+      "id" => "cfile_test_123",
+      "object" => "container.file.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Raw content of a container file (GET
+  # /containers/{id}/files/{file_id}/content): a fine-tuning-style
+  # JSONL file; the client must return these bytes unchanged, never
+  # JSON-decoded.
+  def sample_container_file_content do
+    ~s|{"prompt":"Say hi","completion":"Hello"}\n|
+  end
+
+  # POST /containers with a body the API rejects (for example a missing
+  # "name"): a 400 validation error.
+  def sample_container_create_error do
+    %{
+      "error" => %{
+        "message" => "Missing required parameter: name",
+        "type" => "invalid_request_error",
+        "param" => "name",
+        "code" => "missing_required_param"
+      }
+    }
+  end
+
+  # ===========================================================================
+  # Skills (ExOpenAI.Skills)
+  # ===========================================================================
+
+  # Skill object as returned by POST /skills, GET /skills/{id} and
+  # POST /skills/{id} (update default version).
+  def sample_skill do
+    %{
+      "id" => "skill_test_123",
+      "object" => "skill",
+      "created_at" => 1_734_220_800,
+      "name" => "invoice-parser",
+      "default_version" => "1"
+    }
+  end
+
+  def sample_skills_list do
+    %{
+      "object" => "list",
+      "data" => [sample_skill()],
+      "first_id" => "skill_test_123",
+      "last_id" => "skill_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_skill do
+    %{
+      "id" => "skill_test_123",
+      "object" => "skill.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Raw content of a skill (GET /skills/{id}/content) — its default
+  # version's files (here, a markdown skill file). The client must return
+  # these bytes unchanged.
+  def sample_skill_content do
+    "# Invoice parser\n\nExtract invoice fields from attached PDFs.\n"
+  end
+
+  # Skill version object (POST /skills/{id}/versions and the version
+  # read/delete endpoints); versions are immutable snapshots of a skill.
+  def sample_skill_version(version \\ "1") do
+    %{
+      "skill" => "skill_test_123",
+      "version" => version,
+      "object" => "skill.version",
+      "created_at" => 1_734_220_800,
+      "status" => "ready"
+    }
+  end
+
+  def sample_skill_versions_list do
+    %{
+      "object" => "list",
+      "data" => [sample_skill_version()],
+      "first_id" => "1",
+      "last_id" => "1",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_skill_version do
+    %{
+      "skill" => "skill_test_123",
+      "version" => "1",
+      "object" => "skill.version.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Raw content of a specific version (GET
+  # /skills/{id}/versions/{version}/content).
+  def sample_skill_version_content do
+    "# Invoice parser\n\nAlso extract totals and due dates.\n"
+  end
+
+  # POST /skills with a body the API rejects (for example a missing
+  # "name"): a 400 validation error.
+  def sample_skill_create_error do
+    %{
+      "error" => %{
+        "message" => "Missing required parameter: name",
+        "type" => "invalid_request_error",
+        "param" => "name",
+        "code" => "missing_required_param"
+      }
+    }
+  end
+
+  # ===========================================================================
+  # ChatKit (ExOpenAI.ChatKit)
+  # ===========================================================================
+
+  # ChatKit session object (POST /chatkit/sessions): "client_secret" is
+  # what the hosted ChatKit frontend presents when it connects.
+  def sample_chatkit_session do
+    %{
+      "id" => "chatkit_sess_test_123",
+      "object" => "chatkit.session",
+      "created_at" => 1_734_220_800,
+      "workflow" => "chatkit_workflow_test_123",
+      "status" => "active",
+      "client_secret" => %{
+        "value" => "csk_test_secret_123",
+        "expires_at" => 1_734_224_400
+      }
+    }
+  end
+
+  # The session as the cancel endpoint returns it
+  # (POST /chatkit/sessions/{id}/cancel).
+  def sample_cancelled_chatkit_session do
+    sample_chatkit_session()
+    |> Map.put("status", "cancelled")
+    |> Map.delete("client_secret")
+  end
+
+  # A ChatKit thread (GET /chatkit/threads/{id}).
+  def sample_chatkit_thread do
+    %{
+      "id" => "chatkit_thread_test_123",
+      "object" => "chatkit.thread",
+      "created_at" => 1_734_220_800,
+      "session" => "chatkit_sess_test_123",
+      "status" => "active"
+    }
+  end
+
+  def sample_chatkit_threads_list do
+    %{
+      "object" => "list",
+      "data" => [sample_chatkit_thread()],
+      "first_id" => "chatkit_thread_test_123",
+      "last_id" => "chatkit_thread_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_chatkit_thread do
+    %{
+      "id" => "chatkit_thread_test_123",
+      "object" => "chatkit.thread.deleted",
+      "deleted" => true
+    }
+  end
+
+  # One item (message) in a ChatKit thread (GET
+  # /chatkit/threads/{id}/items).
+  def sample_chatkit_thread_item do
+    %{
+      "id" => "chatkit_item_test_123",
+      "object" => "chatkit.thread.item",
+      "thread" => "chatkit_thread_test_123",
+      "type" => "message",
+      "role" => "user",
+      "content" => "Hello from ChatKit"
+    }
+  end
+
+  def sample_chatkit_thread_items_list do
+    %{
+      "object" => "list",
+      "data" => [sample_chatkit_thread_item()],
+      "first_id" => "chatkit_item_test_123",
+      "last_id" => "chatkit_item_test_123",
+      "has_more" => false
+    }
+  end
+
+  # POST /chatkit/sessions/{id}/cancel on a session that already ended
+  # (or was never running): a 400 state error.
+  def sample_chatkit_session_state_error do
+    %{
+      "error" => %{
+        "message" => "Cannot cancel session chatkit_sess_test_123: it is already cancelled",
+        "type" => "invalid_request_error",
+        "param" => "session_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # ===========================================================================
+  # Vaults (ExOpenAI.Vaults)
+  # ===========================================================================
+
+  # Vault object as returned by POST /vaults, GET /vaults/{id} and
+  # POST /vaults/{id} (update).
+  def sample_vault do
+    %{
+      "id" => "vault_test_123",
+      "object" => "vault",
+      "created_at" => 1_734_220_800,
+      "name" => "prod integrations"
+    }
+  end
+
+  def sample_vaults_list do
+    %{
+      "object" => "list",
+      "data" => [sample_vault()],
+      "first_id" => "vault_test_123",
+      "last_id" => "vault_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_vault do
+    %{
+      "id" => "vault_test_123",
+      "object" => "vault.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Vault credential object (POST /vaults/{id}/credentials and the
+  # credential read endpoints): listing/retrieval never echoes the
+  # secret "value" back.
+  def sample_vault_credential do
+    %{
+      "id" => "vcred_test_123",
+      "object" => "vault.credential",
+      "vault" => "vault_test_123",
+      "created_at" => 1_734_220_800,
+      "name" => "github-token"
+    }
+  end
+
+  def sample_vault_credentials_list do
+    %{
+      "object" => "list",
+      "data" => [sample_vault_credential()],
+      "first_id" => "vcred_test_123",
+      "last_id" => "vcred_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_vault_credential do
+    %{
+      "id" => "vcred_test_123",
+      "object" => "vault.credential.deleted",
+      "deleted" => true
+    }
+  end
+
+  # The credential as the rotation endpoint returns it
+  # (POST /vaults/{id}/credentials/{credential_id}): the updated
+  # credential carries the replacement "value".
+  def sample_rotated_vault_credential do
+    sample_vault_credential()
+    |> Map.put("value", "ghp_rotated_secret")
+    |> Map.put("updated_at", 1_734_307_200)
+  end
+
+  # POST /vaults/{id}/credentials/{credential_id} on a credential that
+  # cannot be rotated (for example an unknown one): a 404 error.
+  def sample_vault_credential_not_found do
+    %{
+      "error" => %{
+        "message" => "No such vault credential: vcred_missing",
+        "type" => "invalid_request_error",
+        "param" => "credential_id",
+        "code" => "not_found"
+      }
+    }
+  end
 end
