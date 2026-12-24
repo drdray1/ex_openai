@@ -34,7 +34,7 @@ jobs:
 
       - run: mix compile --warnings-as-errors
 
-      - run: mix credo
+      - run: mix credo --strict
 
       # --cover is what activates the 88% threshold in mix.exs; plain `mix test`
       # ignores it entirely.
