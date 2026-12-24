@@ -1517,4 +1517,552 @@ defmodule ExOpenAI.Fixtures do
       {"webhook-signature", signature_value}
     ]
   end
+
+  # ===========================================================================
+  # Agents (ExOpenAI.Agents)
+  # ===========================================================================
+
+  # Agent object as returned by POST /agents, GET /agents/{id}, and
+  # POST /agents/{id} (update).
+  def sample_agent do
+    %{
+      "id" => "agent_test_123",
+      "object" => "agent",
+      "created_at" => 1_734_220_800,
+      "name" => "Support triage",
+      "model" => "gpt-6-luna",
+      "instructions" => "Triage incoming support tickets.",
+      "tools" => []
+    }
+  end
+
+  def sample_agents_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent()],
+      "first_id" => "agent_test_123",
+      "last_id" => "agent_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A second page of agent objects for the after/limit pagination.
+  def sample_agents_page do
+    %{
+      "object" => "list",
+      "data" => [sample_agent() |> Map.put("id", "agent_test_456")],
+      "first_id" => "agent_test_456",
+      "last_id" => "agent_test_456",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_agent do
+    %{
+      "id" => "agent_test_123",
+      "object" => "agent.deleted",
+      "deleted" => true
+    }
+  end
+
+  # POST /agents with a body the API rejects (for example a missing
+  # "model"): a 400 validation error.
+  def sample_agent_create_error do
+    %{
+      "error" => %{
+        "message" => "Missing required parameter: model",
+        "type" => "invalid_request_error",
+        "param" => "model",
+        "code" => "missing_required_param"
+      }
+    }
+  end
+
+  # ===========================================================================
+  # Agents — Automations (ExOpenAI.Agents.Automations)
+  # ===========================================================================
+
+  # Automation object (POST /agents/automations and the read/update
+  # endpoints): a freshly created automation is active until paused.
+  def sample_automation(status \\ "active") do
+    %{
+      "id" => "automation_test_123",
+      "object" => "agent.automation",
+      "created_at" => 1_734_220_800,
+      "agent" => "agent_test_123",
+      "trigger" => %{"type" => "schedule", "cron" => "0 9 * * *"},
+      "status" => status
+    }
+  end
+
+  def sample_automations_list do
+    %{
+      "object" => "list",
+      "data" => [sample_automation()],
+      "first_id" => "automation_test_123",
+      "last_id" => "automation_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_automation do
+    %{
+      "id" => "automation_test_123",
+      "object" => "agent.automation.deleted",
+      "deleted" => true
+    }
+  end
+
+  # A paused/resumed automation carries the matching "status".
+  def sample_paused_automation, do: sample_automation("paused")
+
+  # One run of an automation (POST .../invocations); it runs
+  # asynchronously, so a fresh invocation is "queued" or "in_progress".
+  def sample_automation_invocation(status \\ "queued") do
+    %{
+      "id" => "invocation_test_123",
+      "object" => "agent.automation.invocation",
+      "automation" => "automation_test_123",
+      "created_at" => 1_734_220_800,
+      "status" => status
+    }
+  end
+
+  def sample_automation_invocations_list do
+    %{
+      "object" => "list",
+      "data" => [sample_automation_invocation()],
+      "first_id" => "invocation_test_123",
+      "last_id" => "invocation_test_123",
+      "has_more" => false
+    }
+  end
+
+  # Pausing an automation that is already paused (or resuming one that is
+  # not paused): a 400 state error.
+  def sample_automation_state_error do
+    %{
+      "error" => %{
+        "message" => "Cannot pause automation automation_test_123: it is already paused",
+        "type" => "invalid_request_error",
+        "param" => "automation_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # ===========================================================================
+  # Agents — Environments (ExOpenAI.Agents.Environments)
+  # ===========================================================================
+
+  # Agent environment object (POST /agents/environments and the
+  # retrieve endpoint).
+  def sample_agent_environment do
+    %{
+      "id" => "env_test_123",
+      "object" => "agent.environment",
+      "created_at" => 1_734_220_800,
+      "name" => "research-sandbox",
+      "template" => "env_tpl_test_123"
+    }
+  end
+
+  def sample_agent_environments_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_environment()],
+      "first_id" => "env_test_123",
+      "last_id" => "env_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A file written into / listed from an environment
+  # (POST/GET /agents/environments/{id}/files).
+  def sample_agent_environment_file do
+    %{
+      "id" => "env_file_test_123",
+      "object" => "agent.environment.file",
+      "path" => "notes.txt",
+      "content" => "hello"
+    }
+  end
+
+  def sample_agent_environment_files_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_environment_file()],
+      "first_id" => "env_file_test_123",
+      "last_id" => "env_file_test_123",
+      "has_more" => false
+    }
+  end
+
+  # Agent environment template object (POST
+  # /agents/environments/templates and the template endpoints).
+  def sample_agent_environment_template do
+    %{
+      "id" => "env_tpl_test_123",
+      "object" => "agent.environment.template",
+      "created_at" => 1_734_220_800,
+      "name" => "python-sandbox",
+      "runtime" => %{"image" => "python:3.12"}
+    }
+  end
+
+  def sample_agent_environment_templates_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_environment_template()],
+      "first_id" => "env_tpl_test_123",
+      "last_id" => "env_tpl_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_agent_environment_template do
+    %{
+      "id" => "env_tpl_test_123",
+      "object" => "agent.environment.template.deleted",
+      "deleted" => true
+    }
+  end
+
+  # ===========================================================================
+  # Agents — History stores (ExOpenAI.Agents.HistoryStores)
+  # ===========================================================================
+
+  # History store object (POST /agents/history_stores and the
+  # retrieve/update endpoints).
+  def sample_history_store do
+    %{
+      "id" => "hstore_test_123",
+      "object" => "agent.history_store",
+      "created_at" => 1_734_220_800,
+      "name" => "support transcripts"
+    }
+  end
+
+  def sample_history_stores_list do
+    %{
+      "object" => "list",
+      "data" => [sample_history_store()],
+      "first_id" => "hstore_test_123",
+      "last_id" => "hstore_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_history_store do
+    %{
+      "id" => "hstore_test_123",
+      "object" => "agent.history_store.deleted",
+      "deleted" => true
+    }
+  end
+
+  # GET /agents/history_stores/{id}/sessions: the sessions recorded in the
+  # store.
+  def sample_history_store_sessions do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session()],
+      "first_id" => "sess_test_123",
+      "last_id" => "sess_test_123",
+      "has_more" => false
+    }
+  end
+
+  # ===========================================================================
+  # Agents — Memory stores (ExOpenAI.Agents.MemoryStores)
+  # ===========================================================================
+
+  # Memory store object (POST /agents/memory_stores and the
+  # retrieve/update endpoints).
+  def sample_memory_store do
+    %{
+      "id" => "mstore_test_123",
+      "object" => "agent.memory_store",
+      "created_at" => 1_734_220_800,
+      "name" => "customer facts"
+    }
+  end
+
+  def sample_memory_stores_list do
+    %{
+      "object" => "list",
+      "data" => [sample_memory_store()],
+      "first_id" => "mstore_test_123",
+      "last_id" => "mstore_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_memory_store do
+    %{
+      "id" => "mstore_test_123",
+      "object" => "agent.memory_store.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Memory note object (POST/GET /agents/memory_stores/{id}/notes and the
+  # note endpoints).
+  def sample_memory_note do
+    %{
+      "id" => "note_test_123",
+      "object" => "agent.memory_note",
+      "created_at" => 1_734_220_800,
+      "content" => "The customer prefers email support."
+    }
+  end
+
+  def sample_memory_notes_list do
+    %{
+      "object" => "list",
+      "data" => [sample_memory_note()],
+      "first_id" => "note_test_123",
+      "last_id" => "note_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_memory_note do
+    %{
+      "id" => "note_test_123",
+      "object" => "agent.memory_note.deleted",
+      "deleted" => true
+    }
+  end
+
+  # ===========================================================================
+  # Agents — Sessions (ExOpenAI.Agents.Sessions)
+  # ===========================================================================
+
+  # Agent session object (POST /agents/sessions and the retrieve/update
+  # endpoints): a fresh session is running until it completes.
+  def sample_agent_session(status \\ "in_progress") do
+    %{
+      "id" => "sess_test_123",
+      "object" => "agent.session",
+      "created_at" => 1_734_220_800,
+      "agent" => "agent_test_123",
+      "status" => status
+    }
+  end
+
+  def sample_agent_sessions_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session()],
+      "first_id" => "sess_test_123",
+      "last_id" => "sess_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_agent_session do
+    %{
+      "id" => "sess_test_123",
+      "object" => "agent.session.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Session artifact metadata (GET /agents/sessions/{id}/artifacts and
+  # .../artifacts/{artifact_id}); its bytes come from
+  # sample_agent_artifact_content/0.
+  def sample_agent_session_artifact do
+    %{
+      "id" => "artifact_test_123",
+      "object" => "agent.session.artifact",
+      "created_at" => 1_734_220_800,
+      "filename" => "report.png",
+      "content_type" => "image/png"
+    }
+  end
+
+  def sample_agent_session_artifacts_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session_artifact()],
+      "first_id" => "artifact_test_123",
+      "last_id" => "artifact_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_agent_session_artifact do
+    %{
+      "id" => "artifact_test_123",
+      "object" => "agent.session.artifact.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Raw artifact bytes (GET .../artifacts/{artifact_id}/content): shaped
+  # like the start of a small PNG; the client must return them unchanged,
+  # never JSON-decoded.
+  def sample_agent_artifact_content, do: <<0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A>>
+
+  # A session turn (GET /agents/sessions/{id}/turns and
+  # .../turns/{turn_id}).
+  def sample_agent_session_turn do
+    %{
+      "id" => "turn_test_123",
+      "object" => "agent.session.turn",
+      "session" => "sess_test_123",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  def sample_agent_session_turns_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session_turn()],
+      "first_id" => "turn_test_123",
+      "last_id" => "turn_test_123",
+      "has_more" => false
+    }
+  end
+
+  # An item (message) within a session or a turn (GET .../items).
+  def sample_agent_session_item do
+    %{
+      "id" => "item_test_123",
+      "object" => "agent.session.item",
+      "type" => "message",
+      "role" => "user",
+      "content" => "Summarize this chart note."
+    }
+  end
+
+  def sample_agent_session_items_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session_item()],
+      "first_id" => "item_test_123",
+      "last_id" => "item_test_123",
+      "has_more" => false
+    }
+  end
+
+  # An outcome evaluation (GET .../outcomes/{outcome_id}/evaluations and
+  # .../evaluations/{evaluation_id}).
+  def sample_agent_session_outcome_evaluation do
+    %{
+      "id" => "evaluation_test_123",
+      "object" => "agent.session.evaluation",
+      "outcome" => "outcome_test_123",
+      "created_at" => 1_734_220_800,
+      "score" => 0.92,
+      "passed" => true
+    }
+  end
+
+  def sample_agent_session_outcome_evaluations_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session_outcome_evaluation()],
+      "first_id" => "evaluation_test_123",
+      "last_id" => "evaluation_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A session trace (GET .../traces): the instrumentation record of one
+  # run.
+  def sample_agent_session_trace do
+    %{
+      "id" => "trace_test_123",
+      "object" => "agent.session.trace",
+      "session" => "sess_test_123",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  def sample_agent_session_traces_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_session_trace()],
+      "first_id" => "trace_test_123",
+      "last_id" => "trace_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A subagent spawned within a session (GET .../subagents and
+  # .../subagents/{subagent_id}).
+  def sample_agent_subagent do
+    %{
+      "id" => "subagent_test_123",
+      "object" => "agent.session.subagent",
+      "session" => "sess_test_123",
+      "agent" => "agent_test_456",
+      "created_at" => 1_734_220_800,
+      "status" => "running"
+    }
+  end
+
+  def sample_agent_subagents_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_subagent()],
+      "first_id" => "subagent_test_123",
+      "last_id" => "subagent_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A turn recorded within a subagent's run.
+  def sample_agent_subagent_turn do
+    %{
+      "id" => "turn_test_456",
+      "object" => "agent.session.subagent.turn",
+      "subagent" => "subagent_test_123",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  def sample_agent_subagent_turns_list do
+    %{
+      "object" => "list",
+      "data" => [sample_agent_subagent_turn()],
+      "first_id" => "turn_test_456",
+      "last_id" => "turn_test_456",
+      "has_more" => false
+    }
+  end
+
+  # POST .../sessions/{id}/events — the input events were accepted.
+  def sample_agent_session_events_result do
+    %{
+      "object" => "list",
+      "data" => [
+        %{
+          "id" => "event_test_123",
+          "object" => "agent.session.input_event",
+          "accepted" => true
+        }
+      ]
+    }
+  end
+
+  # A session event as delivered on the GET .../events SSE stream. The
+  # event type lives in the JSON body ("type"), so no `event:` line is
+  # needed.
+  def sample_agent_session_event(type \\ "session.message.delta") do
+    %{
+      "type" => type,
+      "session" => "sess_test_123",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  # SSE wire format for a session events stream: one `data:` frame per
+  # event, terminated by the `[DONE]` sentinel.
+  def sample_agent_session_events_wire(events) do
+    body = Enum.map_join(events, fn event -> "data: #{Jason.encode!(event)}\n\n" end)
+    body <> "data: [DONE]\n\n"
+  end
 end

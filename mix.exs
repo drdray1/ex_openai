@@ -99,6 +99,11 @@ defmodule ExOpenAI.MixProject do
         ],
         "Agents & Tools": [
           ExOpenAI.Agents,
+          ExOpenAI.Agents.Automations,
+          ExOpenAI.Agents.Environments,
+          ExOpenAI.Agents.HistoryStores,
+          ExOpenAI.Agents.MemoryStores,
+          ExOpenAI.Agents.Sessions,
           ExOpenAI.Containers,
           ExOpenAI.Skills,
           ExOpenAI.ChatKit,
