@@ -1100,4 +1100,112 @@ defmodule ExOpenAITest do
       assert ExOpenAI.extract_vector_store_files(%{}) == []
     end
   end
+
+  describe "Images delegates" do
+    test "create_image reaches the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_images_response())
+
+      params = %{
+        "model" => "gpt-image-2.6-flare",
+        "prompt" => "A cute baby sea otter"
+      }
+
+      assert {:ok, %{"created" => _created}} = ExOpenAI.create_image(client, params)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/images/generations"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+      assert read_json_body(conn) == params
+    end
+
+    test "stream_image delegates and delivers partial-image events to the callback" do
+      client = Fixtures.test_client(@stub_name)
+      parent = self()
+
+      stub_sse(
+        Fixtures.sample_image_sse_wire([
+          Fixtures.sample_image_gen_partial_event(0),
+          Fixtures.sample_image_gen_completed_event()
+        ])
+      )
+
+      assert :ok =
+               ExOpenAI.stream_image(
+                 client,
+                 %{"model" => "gpt-image-2.6-flare", "prompt" => "hi"},
+                 fn event -> send(parent, {:chunk, event}) end
+               )
+
+      assert_receive {:chunk, %{"type" => "image_generation.partial_image"}}
+      assert_receive {:chunk, %{"type" => "image_generation.completed"}}
+      refute_receive {:chunk, _}
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/images/generations"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "create_image_edit delegates and uploads the image[]" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_images_response())
+
+      params = %{
+        "model" => "gpt-image-2.6-flare",
+        "prompt" => "Add a watercolor effect"
+      }
+
+      assert {:ok, %{"created" => _created}} =
+               ExOpenAI.create_image_edit(
+                 client,
+                 {"photo.png", Fixtures.sample_image_bytes()},
+                 params
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/images/edits"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="image[]"; filename="photo.png")
+      assert body =~ "Add a watercolor effect"
+    end
+
+    test "create_image_edit delegate forwards a mask" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_images_response())
+
+      assert {:ok, %{"created" => _created}} =
+               ExOpenAI.create_image_edit(
+                 client,
+                 {"photo.png", Fixtures.sample_image_bytes()},
+                 %{"model" => "gpt-image-2.6-flare", "prompt" => "Replace the sky"},
+                 mask: {"mask.png", Fixtures.sample_image_bytes()}
+               )
+
+      _conn = assert_received {:stubbed_request, conn}
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="mask"; filename="mask.png")
+    end
+
+    test "extract and handle helpers delegate to ExOpenAI.Images" do
+      response = Fixtures.sample_images_response()
+
+      assert [%{"b64_json" => _asset}] = ExOpenAI.extract_images(response)
+      assert ExOpenAI.extract_images(%{}) == []
+      assert ExOpenAI.extract_image_b64(response) == [Fixtures.sample_image_b64()]
+
+      assert ExOpenAI.extract_image_urls(Fixtures.sample_image_url_response()) ==
+               ["https://example.com/img.png"]
+
+      assert {:error, %Error{reason: :connection_error}} =
+               ExOpenAI.handle_image_response({:error, :closed})
+    end
+  end
 end
