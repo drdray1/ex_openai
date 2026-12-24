@@ -1232,4 +1232,188 @@ defmodule ExOpenAI.Fixtures do
       }
     }
   end
+
+  # ===========================================================================
+  # Realtime (ExOpenAI.Realtime)
+  # ===========================================================================
+
+  # The SDP offer posted to POST /realtime/calls (body/`sdp` part content).
+  def sample_sdp_offer do
+    """
+    v=0
+    o=- 123456789 123456789 IN IP4 127.0.0.1
+    s=-
+    t=0 0
+    a=group:BUNDLE 0
+    m=audio 9 UDP/TLS/RTP/SAVPF 111
+    c=IN IP4 0.0.0.0
+    a=rtcp-mux
+    a=rtpmap:111 opus/48000/2
+    a=sendrecv
+    """
+  end
+
+  # The SDP answer body an application/sdp response to
+  # POST /realtime/calls carries.
+  def sample_sdp_answer do
+    """
+    v=0
+    o=- 987654321 987654321 IN IP4 127.0.0.1
+    s=-
+    t=0 0
+    a=group:BUNDLE 0
+    m=audio 9 UDP/TLS/RTP/SAVPF 111
+    c=IN IP4 0.0.0.0
+    a=rtcp-mux
+    a=rtpmap:111 opus/48000/2
+    a=recvonly
+    """
+  end
+
+  # POST /realtime/calls/{call_id}/accept — the accepted call object.
+  def sample_realtime_call(status \\ "in_progress") do
+    %{
+      "object" => "realtime.call",
+      "id" => "call_test_123",
+      "status" => status,
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  # 400 state error from the realtime call endpoints (for example hanging
+  # up a call that already ended).
+  def sample_realtime_call_state_error do
+    %{
+      "error" => %{
+        "message" => "Cannot hang up call call_test_123: it is no longer active",
+        "type" => "invalid_request_error",
+        "param" => "call_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # 404 from the realtime call endpoints for an unknown call id.
+  def sample_realtime_call_not_found do
+    %{
+      "error" => %{
+        "message" => "No such realtime call: call_missing",
+        "type" => "invalid_request_error",
+        "param" => "call_id",
+        "code" => "not_found"
+      }
+    }
+  end
+
+  # POST /realtime/client_secrets — the short-lived secret clients present
+  # when connecting to the realtime WebSocket.
+  def sample_realtime_client_secret do
+    %{
+      "client_secret" => %{
+        "value" => "cs_sk_test_realtime_secret_123",
+        "expires_at" => 1_734_224_400
+      },
+      "session" => %{
+        "object" => "realtime.session",
+        "id" => "sess_test_123",
+        "model" => "gpt-realtime"
+      }
+    }
+  end
+
+  # POST /realtime/sessions — the created realtime session.
+  def sample_realtime_session do
+    %{
+      "object" => "realtime.session",
+      "id" => "sess_test_456",
+      "model" => "gpt-realtime",
+      "modalities" => ["audio", "text"]
+    }
+  end
+
+  # POST /realtime/transcription_sessions — the created session with
+  # transcription-only audio input.
+  def sample_realtime_transcription_session do
+    %{
+      "object" => "realtime.session",
+      "id" => "sess_test_789",
+      "model" => "gpt-realtime-whisper",
+      "modalities" => ["text"]
+    }
+  end
+
+  # A `session.updated` server event from the realtime WebSocket stream.
+  def sample_realtime_session_updated_event do
+    %{
+      "type" => "session.updated",
+      "event_id" => "event_test_123",
+      "session" => %{
+        "object" => "realtime.session",
+        "id" => "sess_test_123",
+        "model" => "gpt-realtime"
+      }
+    }
+  end
+
+  # A `response.output_audio.delta` server event (base64 PCM audio).
+  def sample_realtime_audio_delta_event do
+    %{
+      "type" => "response.output_audio.delta",
+      "event_id" => "event_test_456",
+      "item_id" => "item_test_123",
+      "response_id" => "resp_test_123",
+      "output_index" => 0,
+      "content_index" => 0,
+      "delta" => Base.encode64("rawpcm")
+    }
+  end
+
+  # A `response.done` server event terminating a model response.
+  def sample_realtime_response_done_event do
+    %{
+      "type" => "response.done",
+      "event_id" => "event_test_789",
+      "response" => %{
+        "object" => "realtime.response",
+        "id" => "resp_test_123",
+        "status" => "completed"
+      }
+    }
+  end
+
+  # ===========================================================================
+  # Live (ExOpenAI.Live)
+  # ===========================================================================
+
+  # POST /live/sessions — an agent phone-call session.
+  def sample_live_session(status \\ "active") do
+    %{
+      "object" => "realtime.session",
+      "id" => "live_test_123",
+      "status" => status,
+      "model" => "gpt-realtime",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  # 400 state error from the Live session endpoints (for example forking
+  # a session that already ended).
+  def sample_live_session_state_error do
+    %{
+      "error" => %{
+        "message" => "Cannot fork live session live_test_123: it is no longer active",
+        "type" => "invalid_request_error",
+        "param" => "session_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # GET /live/sessions/{session_id}/content — the call recording as raw
+  # WAV bytes (a minimal 44-byte RIFF/WAVE header plus a few samples).
+  def sample_live_recording_content do
+    <<"RIFF", 36::little-32, "WAVE", "fmt ", 16::little-32, 1::little-16, 1::little-16,
+      8_000::little-32, 16_000::little-32, 2::little-16, 16::little-16, "data", 4::little-32,
+      0::little-16, 0::little-16>>
+  end
 end
