@@ -355,6 +355,199 @@ defmodule ExOpenAI.Fixtures do
   end
 
   # ===========================================================================
+  # Conversations
+  # ===========================================================================
+
+  def sample_conversation(metadata \\ %{}) do
+    %{
+      "id" => "conv_test_123",
+      "object" => "conversation",
+      "created_at" => 1_234_567_890,
+      "metadata" => metadata
+    }
+  end
+
+  def sample_conversation_item do
+    %{
+      "id" => "item_test_123",
+      "object" => "conversation.item",
+      "type" => "message",
+      "role" => "user",
+      "content" => "Say hi"
+    }
+  end
+
+  def sample_conversation_items do
+    %{
+      "object" => "list",
+      "first_id" => "item_test_123",
+      "last_id" => "item_test_123",
+      "has_more" => false,
+      "data" => [sample_conversation_item()]
+    }
+  end
+
+  # A conversation with no items (for example right after delete_item/4
+  # removed the only item): "data" is empty and the cursor fields are nil.
+  def sample_empty_conversation_items do
+    %{
+      "object" => "list",
+      "first_id" => nil,
+      "last_id" => nil,
+      "has_more" => false,
+      "data" => []
+    }
+  end
+
+  def sample_deleted_conversation do
+    %{
+      "id" => "conv_test_123",
+      "object" => "conversation.deleted",
+      "deleted" => true
+    }
+  end
+
+  def sample_deleted_conversation_item do
+    %{
+      "id" => "item_test_123",
+      "object" => "conversation.item.deleted",
+      "deleted" => true
+    }
+  end
+
+  # ===========================================================================
+  # Models (fine-tuned deletion)
+  # ===========================================================================
+
+  def sample_model do
+    %{
+      "id" => "gpt-4o",
+      "object" => "model",
+      "created" => 1_234_567_000,
+      "owned_by" => "openai"
+    }
+  end
+
+  # DELETE /models/{model} only deletes fine-tuned models owned by the
+  # organization, like "ft:gpt-4o-mini:openai:my-project:abc123".
+  def sample_fine_tuned_model do
+    %{
+      "id" => "ft:gpt-4o-mini:openai:my-project:abc123",
+      "object" => "model",
+      "created" => 1_234_567_000,
+      "owned_by" => "openai"
+    }
+  end
+
+  def sample_deleted_model do
+    %{
+      "id" => "ft:gpt-4o-mini:openai:my-project:abc123",
+      "object" => "model",
+      "deleted" => true
+    }
+  end
+
+  # ===========================================================================
+  # Embeddings
+  # ===========================================================================
+
+  def sample_embedding do
+    %{
+      "object" => "list",
+      "data" => [
+        %{
+          "object" => "embedding",
+          "index" => 0,
+          "embedding" => [0.0023, -0.0091, 0.0154]
+        }
+      ],
+      "model" => "text-embedding-3-small",
+      "usage" => %{
+        "prompt_tokens" => 4,
+        "total_tokens" => 4
+      }
+    }
+  end
+
+  # With "encoding_format" => "base64" the API returns each "embedding" as
+  # a base64 string; ExOpenAI hands it back unchanged (the caller decodes).
+  def sample_embedding_base64 do
+    %{
+      "object" => "list",
+      "data" => [
+        %{
+          "object" => "embedding",
+          "index" => 0,
+          "embedding" => Base.encode64(<<1, 2, 3, 4, 5, 6, 7, 8>>)
+        }
+      ],
+      "model" => "text-embedding-3-small",
+      "usage" => %{
+        "prompt_tokens" => 4,
+        "total_tokens" => 4
+      }
+    }
+  end
+
+  # ===========================================================================
+  # Moderations
+  # ===========================================================================
+
+  def sample_moderation do
+    %{
+      "id" => "modr_test_123",
+      "model" => "omni-moderation-latest",
+      "results" => [
+        %{
+          "flagged" => true,
+          "categories" => %{
+            "harassment" => true,
+            "hate" => false,
+            "self_harm" => false,
+            "sexual" => false,
+            "violence" => false
+          },
+          "category_scores" => %{
+            "harassment" => 0.9912,
+            "hate" => 0.0021,
+            "self_harm" => 0.0008,
+            "sexual" => 0.0131,
+            "violence" => 0.3244
+          }
+        }
+      ]
+    }
+  end
+
+  # Moderation of an image input (multimodal omni-moderation models): the
+  # response has the same shape, with each category unflagged.
+  def sample_image_moderation do
+    %{
+      "id" => "modr_test_456",
+      "model" => "omni-moderation-latest",
+      "results" => [
+        %{
+          "flagged" => false,
+          "categories" => %{
+            "harassment" => false,
+            "hate" => false,
+            "self_harm" => false,
+            "sexual" => false,
+            "violence" => false
+          },
+          "category_scores" => %{
+            "harassment" => 0.0004,
+            "hate" => 0.0002,
+            "self_harm" => 0.0001,
+            "sexual" => 0.0003,
+            "violence" => 0.0005
+          }
+        }
+      ]
+    }
+  end
+
+  # ===========================================================================
   # Error Responses
   # ===========================================================================
 

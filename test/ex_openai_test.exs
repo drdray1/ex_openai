@@ -352,4 +352,147 @@ defmodule ExOpenAITest do
       assert ExOpenAI.extract_finish_reason(completion) == "stop"
     end
   end
+
+  describe "Conversations delegates" do
+    test "create, get, update, delete, and item operations reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_conversation())
+
+      assert {:ok, %{"id" => "conv_test_123"}} =
+               ExOpenAI.create_conversation(client, %{"metadata" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/conversations"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_conversation())
+      assert {:ok, _conversation} = ExOpenAI.get_conversation(client, "conv_test_123")
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/conversations/conv_test_123"
+
+      stub_json(Fixtures.sample_conversation())
+
+      assert {:ok, _conversation} =
+               ExOpenAI.update_conversation(client, "conv_test_123", %{"metadata" => %{}})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/conversations/conv_test_123"
+
+      stub_json(Fixtures.sample_deleted_conversation())
+      assert {:ok, %{"deleted" => true}} = ExOpenAI.delete_conversation(client, "conv_test_123")
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/conversations/conv_test_123"
+
+      stub_json(Fixtures.sample_conversation_item())
+
+      assert {:ok, %{"id" => "item_test_123"}} =
+               ExOpenAI.create_conversation_items(client, "conv_test_123", %{
+                 "items" => [%{"type" => "message", "role" => "user", "content" => "Say hi"}]
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/conversations/conv_test_123/items"
+
+      stub_json(Fixtures.sample_conversation_items())
+
+      assert {:ok, %{"object" => "list"}} =
+               ExOpenAI.list_conversation_items(client, "conv_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/conversations/conv_test_123/items"
+
+      stub_json(Fixtures.sample_conversation_item())
+
+      assert {:ok, _item} =
+               ExOpenAI.get_conversation_item(client, "conv_test_123", "item_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/conversations/conv_test_123/items/item_test_123"
+
+      stub_json(Fixtures.sample_deleted_conversation_item())
+
+      assert {:ok, %{"deleted" => true}} =
+               ExOpenAI.delete_conversation_item(client, "conv_test_123", "item_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/conversations/conv_test_123/items/item_test_123"
+    end
+  end
+
+  describe "Models, Embeddings and Moderations delegates" do
+    test "list_models, get_model and delete_model reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_models_response())
+      assert {:ok, %{"object" => "list"}} = ExOpenAI.list_models(client)
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/models"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_model())
+      assert {:ok, %{"id" => "gpt-4o"}} = ExOpenAI.get_model(client, "gpt-4o")
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/models/gpt-4o"
+
+      stub_json(Fixtures.sample_deleted_model())
+
+      assert {:ok, %{"deleted" => true}} =
+               ExOpenAI.delete_model(client, "ft:gpt-4o-mini:openai:my-project:abc123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/models/ft:gpt-4o-mini:openai:my-project:abc123"
+    end
+
+    test "extract_models and extract_model_ids delegate to ExOpenAI.Models" do
+      response = Fixtures.sample_models_response()
+
+      assert [%{"id" => "gpt-4o-mini"} | _] = ExOpenAI.extract_models(response)
+      assert ExOpenAI.extract_models(%{}) == []
+      assert ExOpenAI.extract_model_ids(response) == ["gpt-4o-mini", "gpt-4o"]
+      assert ExOpenAI.extract_model_ids(%{}) == []
+    end
+
+    test "create_embedding reaches the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_embedding())
+
+      assert {:ok, %{"object" => "list"}} =
+               ExOpenAI.create_embedding(client, %{
+                 "model" => "text-embedding-3-small",
+                 "input" => "The quick brown fox"
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/embeddings"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "create_moderation reaches the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_moderation())
+
+      assert {:ok, %{"id" => "modr_test_123"}} =
+               ExOpenAI.create_moderation(client, %{"input" => "Having a bad day!"})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/moderations"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+  end
 end
