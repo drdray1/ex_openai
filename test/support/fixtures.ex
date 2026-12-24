@@ -874,4 +874,164 @@ defmodule ExOpenAI.Fixtures do
   def sample_id_less_response do
     %{"object" => "upload"}
   end
+
+  # ===========================================================================
+  # Vector Stores
+  # ===========================================================================
+
+  # Vector store object as returned by POST /vector_stores,
+  # GET /vector_stores/{id}, and POST /vector_stores/{id} (modify).
+  def sample_vector_store do
+    %{
+      "id" => "vs_test_123",
+      "object" => "vector_store",
+      "created_at" => 1_734_220_800,
+      "name" => "Support docs",
+      "description" => nil,
+      "metadata" => %{"team" => "support"},
+      "usage_bytes" => 1_823,
+      "file_counts" => %{
+        "in_progress" => 0,
+        "completed" => 1,
+        "failed" => 0,
+        "cancelled" => 0,
+        "total" => 1
+      },
+      "status" => "completed"
+    }
+  end
+
+  def sample_vector_stores_list do
+    %{
+      "object" => "list",
+      "data" => [sample_vector_store()],
+      "first_id" => "vs_test_123",
+      "last_id" => "vs_test_123",
+      "has_more" => false
+    }
+  end
+
+  def sample_deleted_vector_store do
+    %{
+      "id" => "vs_test_123",
+      "object" => "vector_store.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Vector store file object as returned by
+  # POST /vector_stores/{id}/files, GET .../files and
+  # GET .../files/{file_id}. A freshly attached file is still indexing:
+  # its "status" is "in_progress" until the API finishes chunking and
+  # embedding it, then becomes "completed" (or "failed").
+  def sample_vector_store_file(status \\ "completed") do
+    %{
+      "id" => "vsfile_test_123",
+      "object" => "vector_store.file",
+      "created_at" => 1_734_220_800,
+      "usage_bytes" => 1_823,
+      "origin_files_count" => 1,
+      "last_active_at" => 1_734_220_800,
+      "status" => status
+    }
+  end
+
+  def sample_vector_store_files_list do
+    %{
+      "object" => "list",
+      "data" => [sample_vector_store_file()],
+      "first_id" => "vsfile_test_123",
+      "last_id" => "vsfile_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A vector store file that has been given searchable attributes
+  # (create_file/4 "attributes" or update_file/5).
+  def sample_vector_store_file_with_attributes do
+    sample_vector_store_file()
+    |> Map.put("attributes", %{"department" => "support"})
+  end
+
+  def sample_deleted_vector_store_file do
+    %{
+      "id" => "vsfile_test_123",
+      "object" => "vector_store.file.deleted",
+      "deleted" => true
+    }
+  end
+
+  # Raw content of an attached file (GET
+  # /vector_stores/{id}/files/{file_id}/content): the client must return
+  # these bytes unchanged, never JSON-decoded.
+  def sample_vector_store_file_content do
+    ~s|{"text":"How do I reset my password? Go to Settings > Security."}\n|
+  end
+
+  # Vector store file batch object (POST
+  # /vector_stores/{id}/file_batches and GET
+  # .../file_batches/{batch_id}): the batch runs asynchronously, so a
+  # freshly created batch has "status" => "in_progress" until every file
+  # in it finishes (or the batch is cancelled).
+  def sample_vector_store_file_batch(status \\ "in_progress") do
+    %{
+      "id" => "vsfb_test_123",
+      "object" => "vector_store.file_batch",
+      "created_at" => 1_734_220_800,
+      "file_counts" => %{
+        "in_progress" => 1,
+        "completed" => 0,
+        "failed" => 0,
+        "cancelled" => 0,
+        "total" => 1
+      },
+      "status" => status
+    }
+  end
+
+  # Files listed within a batch
+  # (GET .../file_batches/{batch_id}/files): a running batch lists its
+  # files with "status" => "in_progress".
+  def sample_vector_store_file_batch_files_list do
+    %{
+      "object" => "list",
+      "data" => [sample_vector_store_file("in_progress")],
+      "first_id" => "vsfile_test_123",
+      "last_id" => "vsfile_test_123",
+      "has_more" => false
+    }
+  end
+
+  # POST .../file_batches/{batch_id}/cancel on a batch that already
+  # finished: a 400 state error.
+  def sample_vector_store_file_batch_cancel_error do
+    %{
+      "error" => %{
+        "message" => "Cannot cancel batch vsfb_test_123: it is not in progress",
+        "type" => "invalid_request_error",
+        "param" => "batch_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # Search results (POST /vector_stores/{id}/search), including a
+  # result set filtered by the "attributes" the files were tagged with.
+  def sample_vector_store_search_results do
+    %{
+      "model" => "text-embedding-3-small",
+      "vector_store_id" => "vs_test_123",
+      "search_query" => "How do I reset my password?",
+      "results" => [
+        %{
+          "score" => 0.92,
+          "file_id" => "file_test_123",
+          "filename" => "training_examples.jsonl",
+          "attributes" => %{"department" => "support"},
+          "text" => "How do I reset my password? Go to Settings > Security.",
+          "ranked_from_position" => 0
+        }
+      ]
+    }
+  end
 end

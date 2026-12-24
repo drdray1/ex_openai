@@ -12,9 +12,9 @@ defmodule ExOpenAI do
   here; the Responses API (`ExOpenAI.Responses`), the Chat Completions API
   (`ExOpenAI.Chat`), the Conversations API (`ExOpenAI.Conversations`),
   Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`),
-  Moderations (`ExOpenAI.Moderations`), Audio (`ExOpenAI.Audio`) and Files
-  & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`) are implemented
-  (Phases 1–2).
+  Moderations (`ExOpenAI.Moderations`), Audio (`ExOpenAI.Audio`), Files
+  & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`) and Vector Stores
+  (`ExOpenAI.VectorStores`) are implemented (Phases 1–2).
 
   ## Usage
 
@@ -71,7 +71,8 @@ defmodule ExOpenAI do
     Models,
     Moderations,
     Responses,
-    Uploads
+    Uploads,
+    VectorStores
   }
 
   @doc """
@@ -802,4 +803,214 @@ defmodule ExOpenAI do
   """
   @spec cancel_upload(Client.client(), String.t(), keyword()) :: Client.response()
   defdelegate cancel_upload(client, upload_id, opts \\ []), to: Uploads, as: :cancel
+
+  # ---------------------------------------------------------------------------
+  # Vector Stores API (/vector_stores) — see ExOpenAI.VectorStores
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists vector stores (`GET /vector_stores`); query parameters
+  (`:limit`, `:order`, `:after`, `:before`, `:filter`) pass through
+  `params:`.
+
+  See `ExOpenAI.VectorStores.list/2`.
+  """
+  @spec list_vector_stores(Client.client(), keyword()) :: Client.response()
+  defdelegate list_vector_stores(client, opts \\ []), to: VectorStores, as: :list
+
+  @doc """
+  Creates a vector store (`POST /vector_stores`).
+
+  See `ExOpenAI.VectorStores.create/3`.
+  """
+  @spec create_vector_store(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_vector_store(client, params, opts \\ []), to: VectorStores, as: :create
+
+  @doc """
+  Retrieves a vector store (`GET /vector_stores/{vector_store_id}`).
+
+  See `ExOpenAI.VectorStores.get/3`.
+  """
+  @spec get_vector_store(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_vector_store(client, vector_store_id, opts \\ []),
+    to: VectorStores,
+    as: :get
+
+  @doc """
+  Modifies a vector store (`POST /vector_stores/{vector_store_id}`).
+
+  See `ExOpenAI.VectorStores.update/4`.
+  """
+  @spec update_vector_store(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate update_vector_store(client, vector_store_id, params, opts \\ []),
+    to: VectorStores,
+    as: :update
+
+  @doc """
+  Deletes a vector store (`DELETE /vector_stores/{vector_store_id}`).
+
+  See `ExOpenAI.VectorStores.delete/3`.
+  """
+  @spec delete_vector_store(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_vector_store(client, vector_store_id, opts \\ []),
+    to: VectorStores,
+    as: :delete
+
+  @doc """
+  Lists the files attached to a vector store
+  (`GET /vector_stores/{vector_store_id}/files`).
+
+  See `ExOpenAI.VectorStores.list_files/3`.
+  """
+  @spec list_vector_store_files(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate list_vector_store_files(client, vector_store_id, opts \\ []),
+    to: VectorStores,
+    as: :list_files
+
+  @doc """
+  Attaches an existing file to a vector store
+  (`POST /vector_stores/{vector_store_id}/files`); `params` carries
+  `"file_id"`, an optional `"chunking_strategy"`, and optional
+  `"attributes"`.
+
+  See `ExOpenAI.VectorStores.create_file/4`.
+  """
+  @spec create_vector_store_file(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_vector_store_file(client, vector_store_id, params, opts \\ []),
+    to: VectorStores,
+    as: :create_file
+
+  @doc """
+  Retrieves a vector store file's metadata
+  (`GET /vector_stores/{vector_store_id}/files/{file_id}`).
+
+  See `ExOpenAI.VectorStores.get_file/4`.
+  """
+  @spec get_vector_store_file(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_vector_store_file(client, vector_store_id, file_id, opts \\ []),
+    to: VectorStores,
+    as: :get_file
+
+  @doc """
+  Updates a vector store file's attributes
+  (`POST /vector_stores/{vector_store_id}/files/{file_id}`).
+
+  See `ExOpenAI.VectorStores.update_file/5`.
+  """
+  @spec update_vector_store_file(
+          Client.client(),
+          String.t(),
+          String.t(),
+          map(),
+          keyword()
+        ) :: Client.response()
+  defdelegate update_vector_store_file(client, vector_store_id, file_id, params, opts \\ []),
+    to: VectorStores,
+    as: :update_file
+
+  @doc """
+  Removes a file from a vector store
+  (`DELETE /vector_stores/{vector_store_id}/files/{file_id}`).
+
+  See `ExOpenAI.VectorStores.delete_file/4`.
+  """
+  @spec delete_vector_store_file(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate delete_vector_store_file(client, vector_store_id, file_id, opts \\ []),
+    to: VectorStores,
+    as: :delete_file
+
+  @doc """
+  Downloads a vector store file's content as raw bytes
+  (`GET /vector_stores/{vector_store_id}/files/{file_id}/content`).
+
+  See `ExOpenAI.VectorStores.content/4`.
+  """
+  @spec download_vector_store_file(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate download_vector_store_file(client, vector_store_id, file_id, opts \\ []),
+    to: VectorStores,
+    as: :content
+
+  @doc """
+  Attaches a batch of files to a vector store
+  (`POST /vector_stores/{vector_store_id}/file_batches`); `params`
+  carries `"file_ids"`.
+
+  See `ExOpenAI.VectorStores.create_file_batch/4`.
+  """
+  @spec create_vector_store_file_batch(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate create_vector_store_file_batch(client, vector_store_id, params, opts \\ []),
+    to: VectorStores,
+    as: :create_file_batch
+
+  @doc """
+  Retrieves a vector store file batch
+  (`GET /vector_stores/{vector_store_id}/file_batches/{batch_id}`).
+
+  See `ExOpenAI.VectorStores.get_file_batch/4`.
+  """
+  @spec get_vector_store_file_batch(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate get_vector_store_file_batch(client, vector_store_id, batch_id, opts \\ []),
+    to: VectorStores,
+    as: :get_file_batch
+
+  @doc """
+  Cancels a vector store file batch
+  (`POST /vector_stores/{vector_store_id}/file_batches/{batch_id}/cancel`).
+
+  See `ExOpenAI.VectorStores.cancel_file_batch/4`.
+  """
+  @spec cancel_vector_store_file_batch(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate cancel_vector_store_file_batch(client, vector_store_id, batch_id, opts \\ []),
+    to: VectorStores,
+    as: :cancel_file_batch
+
+  @doc """
+  Lists the files of a vector store file batch
+  (`GET /vector_stores/{vector_store_id}/file_batches/{batch_id}/files`).
+
+  See `ExOpenAI.VectorStores.list_file_batch_files/4`.
+  """
+  @spec list_vector_store_file_batch_files(Client.client(), String.t(), String.t(), keyword()) ::
+          Client.response()
+  defdelegate list_vector_store_file_batch_files(client, vector_store_id, batch_id, opts \\ []),
+    to: VectorStores,
+    as: :list_file_batch_files
+
+  @doc """
+  Searches a vector store (`POST /vector_stores/{vector_store_id}/search`);
+  `params` carries `"query"` and any of `"filters"`,
+  `"max_num_results"`, `"ranking_options"`.
+
+  See `ExOpenAI.VectorStores.search/4`.
+  """
+  @spec search_vector_store(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate search_vector_store(client, vector_store_id, params, opts \\ []),
+    to: VectorStores,
+    as: :search
+
+  @doc """
+  Extracts the list of vector store maps from a `list_vector_stores/2`
+  response.
+
+  See `ExOpenAI.VectorStores.extract_vector_stores/1`.
+  """
+  @spec extract_vector_stores(map()) :: [map()]
+  defdelegate extract_vector_stores(response), to: VectorStores
+
+  @doc """
+  Extracts the list of vector store file maps from a
+  `list_vector_store_files/3` or `list_vector_store_file_batch_files/4`
+  response.
+
+  See `ExOpenAI.VectorStores.extract_vector_store_files/1`.
+  """
+  @spec extract_vector_store_files(map()) :: [map()]
+  defdelegate extract_vector_store_files(response), to: VectorStores
 end

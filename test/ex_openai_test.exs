@@ -888,4 +888,216 @@ defmodule ExOpenAITest do
       assert conn.request_path == "/v1/uploads/upload_test_123/cancel"
     end
   end
+
+  describe "Vector Stores delegates" do
+    test "vector store CRUD delegates reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_vector_stores_list())
+
+      assert {:ok, %{"object" => "list"}} = ExOpenAI.list_vector_stores(client)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/vector_stores"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_vector_store())
+
+      assert {:ok, %{"id" => "vs_test_123"}} =
+               ExOpenAI.create_vector_store(client, %{"name" => "Support docs"})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/vector_stores"
+      assert read_json_body(conn) == %{"name" => "Support docs"}
+
+      stub_json(Fixtures.sample_vector_store())
+
+      assert {:ok, %{"id" => "vs_test_123"}} = ExOpenAI.get_vector_store(client, "vs_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123"
+
+      stub_json(Fixtures.sample_vector_store())
+
+      assert {:ok, %{"id" => "vs_test_123"}} =
+               ExOpenAI.update_vector_store(client, "vs_test_123", %{"name" => "Renamed"})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123"
+      assert read_json_body(conn) == %{"name" => "Renamed"}
+
+      stub_json(Fixtures.sample_deleted_vector_store())
+
+      assert {:ok, %{"deleted" => true}} = ExOpenAI.delete_vector_store(client, "vs_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123"
+    end
+
+    test "vector store file delegates reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_vector_store_files_list())
+
+      assert {:ok, %{"object" => "list"}} =
+               ExOpenAI.list_vector_store_files(client, "vs_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/files"
+
+      stub_json(Fixtures.sample_vector_store_file("in_progress"))
+
+      assert {:ok, %{"status" => "in_progress"}} =
+               ExOpenAI.create_vector_store_file(client, "vs_test_123", %{
+                 "file_id" => "file_test_123",
+                 "chunking_strategy" => %{"type" => "auto"}
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/files"
+
+      assert read_json_body(conn) == %{
+               "file_id" => "file_test_123",
+               "chunking_strategy" => %{"type" => "auto"}
+             }
+
+      stub_json(Fixtures.sample_vector_store_file())
+
+      assert {:ok, %{"id" => "vsfile_test_123"}} =
+               ExOpenAI.get_vector_store_file(client, "vs_test_123", "vsfile_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/files/vsfile_test_123"
+
+      stub_json(Fixtures.sample_vector_store_file_with_attributes())
+
+      assert {:ok, %{"attributes" => %{"department" => "support"}}} =
+               ExOpenAI.update_vector_store_file(client, "vs_test_123", "vsfile_test_123", %{
+                 "attributes" => %{"department" => "support"}
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/files/vsfile_test_123"
+      assert read_json_body(conn) == %{"attributes" => %{"department" => "support"}}
+
+      stub_json(Fixtures.sample_deleted_vector_store_file())
+
+      assert {:ok, %{"deleted" => true}} =
+               ExOpenAI.delete_vector_store_file(client, "vs_test_123", "vsfile_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/files/vsfile_test_123"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "download_vector_store_file delegates and returns raw file bytes" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_raw("application/jsonl", Fixtures.sample_vector_store_file_content())
+
+      assert {:ok, bytes} =
+               ExOpenAI.download_vector_store_file(client, "vs_test_123", "vsfile_test_123")
+
+      assert bytes == Fixtures.sample_vector_store_file_content()
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/files/vsfile_test_123/content"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "vector store file batch and search delegates reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_vector_store_file_batch("in_progress"))
+
+      assert {:ok, %{"status" => "in_progress"}} =
+               ExOpenAI.create_vector_store_file_batch(client, "vs_test_123", %{
+                 "file_ids" => ["file_test_123"]
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/file_batches"
+      assert read_json_body(conn) == %{"file_ids" => ["file_test_123"]}
+
+      stub_json(Fixtures.sample_vector_store_file_batch())
+
+      assert {:ok, %{"id" => "vsfb_test_123"}} =
+               ExOpenAI.get_vector_store_file_batch(client, "vs_test_123", "vsfb_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/file_batches/vsfb_test_123"
+
+      stub_json(Fixtures.sample_vector_store_file_batch("cancelled"))
+
+      assert {:ok, %{"status" => "cancelled"}} =
+               ExOpenAI.cancel_vector_store_file_batch(client, "vs_test_123", "vsfb_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+
+      assert conn.request_path ==
+               "/v1/vector_stores/vs_test_123/file_batches/vsfb_test_123/cancel"
+
+      stub_json(Fixtures.sample_vector_store_file_batch_files_list())
+
+      assert {:ok, %{"object" => "list"}} =
+               ExOpenAI.list_vector_store_file_batch_files(
+                 client,
+                 "vs_test_123",
+                 "vsfb_test_123"
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+
+      assert conn.request_path ==
+               "/v1/vector_stores/vs_test_123/file_batches/vsfb_test_123/files"
+
+      stub_json(Fixtures.sample_vector_store_search_results())
+
+      assert {:ok, %{"results" => [%{"score" => _score}]}} =
+               ExOpenAI.search_vector_store(client, "vs_test_123", %{
+                 "query" => "How do I reset my password?",
+                 "filters" => %{
+                   "type" => "equals",
+                   "key" => "department",
+                   "value" => "support"
+                 }
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/vector_stores/vs_test_123/search"
+
+      body = read_json_body(conn)
+      assert body["query"] == "How do I reset my password?"
+      assert body["filters"] == %{"type" => "equals", "key" => "department", "value" => "support"}
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "extract_vector_stores and extract_vector_store_files delegate to ExOpenAI.VectorStores" do
+      assert [%{"id" => "vs-1"}] =
+               ExOpenAI.extract_vector_stores(%{"data" => [%{"id" => "vs-1"}]})
+
+      assert ExOpenAI.extract_vector_stores(%{}) == []
+
+      assert [%{"id" => "vsfile-1"}] =
+               ExOpenAI.extract_vector_store_files(%{"files" => [%{"id" => "vsfile-1"}]})
+
+      assert ExOpenAI.extract_vector_store_files(%{}) == []
+    end
+  end
 end
