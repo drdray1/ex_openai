@@ -760,4 +760,118 @@ defmodule ExOpenAI.Fixtures do
       "deleted" => true
     }
   end
+
+  # ===========================================================================
+  # Files & Uploads
+  # ===========================================================================
+
+  # File object as returned by POST /files, GET /files/{id}, and a
+  # completed chunked upload.
+  def sample_file do
+    %{
+      "id" => "file_test_123",
+      "object" => "file",
+      "bytes" => 1_823,
+      "created_at" => 1_734_220_800,
+      "filename" => "training_examples.jsonl",
+      "purpose" => "fine-tune"
+    }
+  end
+
+  # A second file for GET /files list responses.
+  def sample_batch_file do
+    %{
+      "id" => "file_test_456",
+      "object" => "file",
+      "bytes" => 512,
+      "created_at" => 1_734_220_900,
+      "filename" => "batch_inputs.jsonl",
+      "purpose" => "batch"
+    }
+  end
+
+  def sample_files_list do
+    %{
+      "object" => "list",
+      "data" => [sample_file(), sample_batch_file()]
+    }
+  end
+
+  def sample_deleted_file do
+    %{
+      "id" => "file_test_123",
+      "object" => "file",
+      "deleted" => true
+    }
+  end
+
+  # Raw content of an uploaded file (GET /files/{id}/content). A
+  # fine-tuning file is JSONL; the client must return these bytes
+  # unchanged, never JSON-decoded.
+  def sample_file_content do
+    ~s|{"prompt":"Say hi","completion":"Hello"}\n{"prompt":"Bye","completion":"Goodbye"}\n|
+  end
+
+  # Chunked-upload flow (POST /uploads): the created upload.
+  def sample_upload do
+    %{
+      "id" => "upload_test_123",
+      "object" => "upload"
+    }
+  end
+
+  # Part receipt returned by POST /uploads/{upload_id}/parts; its "id" is
+  # what complete needs in "part_ids".
+  def sample_upload_part(id \\ "part_test_123") do
+    %{
+      "id" => id,
+      "object" => "part"
+    }
+  end
+
+  # POST /uploads/{upload_id}/cancel on an upload that is not in progress
+  # (already completed, or already cancelled): a 400 state error.
+  def sample_upload_cancel_error do
+    %{
+      "error" => %{
+        "message" => "Cannot cancel upload upload_test_123: it is already completed",
+        "type" => "invalid_request_error",
+        "param" => "upload_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # POST /uploads/{upload_id}/complete on an upload that cannot be
+  # completed (already cancelled, or missing parts): a 400 state error.
+  def sample_upload_complete_error do
+    %{
+      "error" => %{
+        "message" => "Cannot complete upload upload_test_123: it is already cancelled",
+        "type" => "invalid_request_error",
+        "param" => "part_ids",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # POST /uploads/{upload_id}/parts on an upload in the wrong state, or a
+  # part the API rejects (for example one below the 512 KB minimum): a
+  # 400 state error.
+  def sample_upload_part_error do
+    %{
+      "error" => %{
+        "message" => "Cannot add a part to upload upload_test_123: it is already completed",
+        "type" => "invalid_request_error",
+        "param" => "data",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # A response missing the "id" the chunked-upload flow needs (neither an
+  # upload nor a part receipt carries one).
+  def sample_id_less_response do
+    %{"object" => "upload"}
+  end
 end

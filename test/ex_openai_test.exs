@@ -706,4 +706,186 @@ defmodule ExOpenAITest do
       assert ExOpenAI.extract_transcript(%{}) == nil
     end
   end
+
+  describe "Files and Uploads delegates" do
+    defp read_json_body(conn) do
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      Jason.decode!(body)
+    end
+
+    test "upload_file, list_files, get_file and delete_file reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_file())
+
+      assert {:ok, %{"id" => "file_test_123"}} =
+               ExOpenAI.upload_file(
+                 client,
+                 {"examples.jsonl", Fixtures.sample_file_content()},
+                 %{"purpose" => "fine-tune"}
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/files"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="file"; filename="examples.jsonl")
+      assert body =~ ~s(name="purpose")
+
+      stub_json(Fixtures.sample_files_list())
+
+      assert {:ok, %{"object" => "list"}} = ExOpenAI.list_files(client)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/files"
+
+      stub_json(Fixtures.sample_file())
+
+      assert {:ok, %{"id" => "file_test_123"}} = ExOpenAI.get_file(client, "file_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/files/file_test_123"
+
+      stub_json(Fixtures.sample_deleted_file())
+
+      assert {:ok, %{"deleted" => true}} = ExOpenAI.delete_file(client, "file_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/files/file_test_123"
+    end
+
+    test "download_file delegates and returns raw file bytes" do
+      client = Fixtures.test_client(@stub_name)
+
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+
+        conn
+        |> Plug.Conn.put_resp_content_type("application/jsonl")
+        |> Plug.Conn.send_resp(200, Fixtures.sample_file_content())
+      end)
+
+      assert {:ok, bytes} = ExOpenAI.download_file(client, "file_test_123")
+      assert bytes == Fixtures.sample_file_content()
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/files/file_test_123/content"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+    end
+
+    test "upload_large_file delegates and runs the chunked upload flow" do
+      client = Fixtures.test_client(@stub_name)
+
+      Req.Test.stub(@stub_name, fn conn ->
+        send(self(), {:stubbed_request, conn})
+
+        cond do
+          conn.request_path == "/v1/uploads" ->
+            Req.Test.json(conn, Fixtures.sample_upload())
+
+          String.ends_with?(conn.request_path, "/parts") ->
+            count = Process.get(:facade_part_count, 0) + 1
+            Process.put(:facade_part_count, count)
+            Req.Test.json(conn, Fixtures.sample_upload_part("part_#{count}"))
+
+          String.ends_with?(conn.request_path, "/complete") ->
+            Req.Test.json(conn, Fixtures.sample_file())
+        end
+      end)
+
+      assert {:ok, %{"id" => "file_test_123"}} =
+               ExOpenAI.upload_large_file(client, {"big.jsonl", <<1, 2, 3>>}, %{
+                 "purpose" => "fine-tune"
+               })
+
+      create_conn = assert_received_stub()
+      assert create_conn.method == "POST"
+      assert create_conn.request_path == "/v1/uploads"
+
+      assert read_json_body(create_conn) == %{
+               "filename" => "big.jsonl",
+               "purpose" => "fine-tune"
+             }
+
+      part_conn = assert_received_stub()
+      assert part_conn.method == "POST"
+      assert part_conn.request_path == "/v1/uploads/upload_test_123/parts"
+
+      complete_conn = assert_received_stub()
+      assert complete_conn.method == "POST"
+      assert complete_conn.request_path == "/v1/uploads/upload_test_123/complete"
+      assert {"authorization", "Bearer sk-test-123"} in complete_conn.req_headers
+
+      assert read_json_body(complete_conn) == %{"part_ids" => ["part_1"]}
+    end
+
+    defp assert_received_stub() do
+      assert_received {:stubbed_request, conn}
+      conn
+    end
+
+    test "extract_file_id and extract_files delegate to ExOpenAI.Files" do
+      assert ExOpenAI.extract_file_id(%{"id" => "file-abc123"}) == "file-abc123"
+      assert ExOpenAI.extract_file_id(%{}) == nil
+
+      assert [%{"id" => "file-1"}] = ExOpenAI.extract_files(%{"data" => [%{"id" => "file-1"}]})
+      assert ExOpenAI.extract_files(%{}) == []
+    end
+
+    test "create_upload, add_upload_part, complete_upload and cancel_upload reach the API" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_upload())
+
+      assert {:ok, %{"id" => "upload_test_123"}} =
+               ExOpenAI.create_upload(client, %{
+                 "filename" => "big.jsonl",
+                 "purpose" => "fine-tune"
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/uploads"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+      assert read_json_body(conn) == %{"filename" => "big.jsonl", "purpose" => "fine-tune"}
+
+      stub_json(Fixtures.sample_upload_part())
+
+      assert {:ok, %{"id" => "part_test_123"}} =
+               ExOpenAI.add_upload_part(client, "upload_test_123", <<1, 2, 3>>)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/uploads/upload_test_123/parts"
+
+      {:ok, body, _conn} = Plug.Conn.read_body(conn)
+      assert body =~ ~s(name="data"; filename="part.bin")
+
+      stub_json(Fixtures.sample_file())
+
+      assert {:ok, %{"id" => "file_test_123"}} =
+               ExOpenAI.complete_upload(client, "upload_test_123", %{
+                 "part_ids" => ["part_test_123"]
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/uploads/upload_test_123/complete"
+      assert read_json_body(conn) == %{"part_ids" => ["part_test_123"]}
+
+      stub_json(%{"id" => "upload_test_123", "object" => "upload", "status" => "cancelled"})
+
+      assert {:ok, %{"status" => "cancelled"}} = ExOpenAI.cancel_upload(client, "upload_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/uploads/upload_test_123/cancel"
+    end
+  end
 end
