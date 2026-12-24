@@ -14,8 +14,8 @@ defmodule ExOpenAI do
   Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`),
   Moderations (`ExOpenAI.Moderations`), Audio (`ExOpenAI.Audio`), Files
   & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`), Vector Stores
-  (`ExOpenAI.VectorStores`) and Images (`ExOpenAI.Images`) are
-  implemented (Phases 1–2).
+  (`ExOpenAI.VectorStores`), Images (`ExOpenAI.Images`), and Batches
+  (`ExOpenAI.Batches`) are implemented.
 
   ## Usage
 
@@ -64,6 +64,7 @@ defmodule ExOpenAI do
 
   alias ExOpenAI.{
     Audio,
+    Batches,
     Chat,
     Client,
     Conversations,
@@ -1092,4 +1093,60 @@ defmodule ExOpenAI do
   @spec handle_image_response({:ok, Req.Response.t()} | {:error, term()}) ::
           {:ok, term()} | {:error, ExOpenAI.Error.t()}
   defdelegate handle_image_response(result), to: Images
+
+  # ---------------------------------------------------------------------------
+  # Batches API (/batches) — see ExOpenAI.Batches
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates a batch (`POST /batches`); `params` carries `"input_file_id"`,
+  `"endpoint"`, `"completion_window"`, and optional `"metadata"`.
+
+  See `ExOpenAI.Batches.create/3`.
+  """
+  @spec create_batch(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_batch(client, params, opts \\ []), to: Batches, as: :create
+
+  @doc """
+  Lists batches (`GET /batches`); the `after` and `limit` query
+  parameters pass through `params:`.
+
+  See `ExOpenAI.Batches.list/2`.
+  """
+  @spec list_batches(Client.client(), keyword()) :: Client.response()
+  defdelegate list_batches(client, opts \\ []), to: Batches, as: :list
+
+  @doc """
+  Retrieves a batch (`GET /batches/{batch_id}`).
+
+  See `ExOpenAI.Batches.get/3`.
+  """
+  @spec get_batch(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_batch(client, batch_id, opts \\ []), to: Batches, as: :get
+
+  @doc """
+  Cancels a batch (`POST /batches/{batch_id}/cancel`); cancelling an
+  already finished batch is a 400 from the API.
+
+  See `ExOpenAI.Batches.cancel/3`.
+  """
+  @spec cancel_batch(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate cancel_batch(client, batch_id, opts \\ []), to: Batches, as: :cancel
+
+  @doc """
+  Polls a batch until it reaches a terminal status (`"completed"`,
+  `"failed"`, `"expired"`, or `"cancelled"`).
+
+  See `ExOpenAI.Batches.await/3`.
+  """
+  @spec await_batch(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate await_batch(client, batch_id, opts \\ []), to: Batches, as: :await
+
+  @doc """
+  Extracts the list of batch maps from a `list_batches/2` response.
+
+  See `ExOpenAI.Batches.extract_batches/1`.
+  """
+  @spec extract_batches(map()) :: [map()]
+  defdelegate extract_batches(response), to: Batches
 end

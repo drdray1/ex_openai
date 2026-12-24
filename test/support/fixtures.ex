@@ -1148,4 +1148,88 @@ defmodule ExOpenAI.Fixtures do
       ]
     }
   end
+
+  # ===========================================================================
+  # Batches
+  # ===========================================================================
+
+  # Batch object as returned by POST /batches, GET /batches/{id}, and
+  # POST /batches/{id}/cancel: the batch runs asynchronously, so a
+  # freshly created batch has "status" => "in_progress" until it
+  # completes, fails, expires, or is cancelled.
+  def sample_batch(status \\ "in_progress") do
+    %{
+      "id" => "batch_test_123",
+      "object" => "batch",
+      "completion_window" => "24h",
+      "created_at" => 1_734_220_800,
+      "endpoint" => "/v1/chat/completions",
+      "input_file_id" => "file_test_456",
+      "metadata" => %{"team" => "evals"},
+      "status" => status,
+      "request_counts" => %{"canceled" => 0, "completed" => 0, "failed" => 0, "total" => 1},
+      "errors" => nil
+    }
+  end
+
+  # A completed batch carries the "result_file_id" to download.
+  def sample_completed_batch do
+    sample_batch("completed")
+    |> Map.put("result_file_id", "file_test_789")
+    |> Map.put("request_counts", %{
+      "canceled" => 0,
+      "completed" => 1,
+      "failed" => 0,
+      "total" => 1
+    })
+  end
+
+  def sample_batches_list do
+    %{
+      "object" => "list",
+      "data" => [sample_batch()],
+      "first_id" => "batch_test_123",
+      "last_id" => "batch_test_123",
+      "has_more" => false
+    }
+  end
+
+  # A second page of batch objects for the "after"/"limit" pagination
+  # params of GET /batches.
+  def sample_batches_page do
+    %{
+      "object" => "list",
+      "data" => [sample_batch() |> Map.put("id", "batch_test_456")],
+      "first_id" => "batch_test_456",
+      "last_id" => "batch_test_456",
+      "has_more" => false
+    }
+  end
+
+  # POST /batches/{batch_id}/cancel on a batch that already reached a
+  # terminal status: a 400 state error.
+  def sample_batch_cancel_error do
+    %{
+      "error" => %{
+        "message" =>
+          "Cannot cancel batch batch_test_123: it is already in a terminal state (completed)",
+        "type" => "invalid_request_error",
+        "param" => "batch_id",
+        "code" => "invalid_state"
+      }
+    }
+  end
+
+  # POST /batches with a body the API rejects (for example a missing
+  # "completion_window"): a 400 validation error.
+  def sample_batch_create_error do
+    %{
+      "error" => %{
+        "message" => "Missing required parameter: completion_window",
+        "type" => "invalid_request_error",
+        "param" => "completion_window",
+        "code" => "missing_required_param"
+      }
+    }
+  end
 end
