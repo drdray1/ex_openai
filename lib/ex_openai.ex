@@ -12,8 +12,9 @@ defmodule ExOpenAI do
   here; the Responses API (`ExOpenAI.Responses`), the Chat Completions API
   (`ExOpenAI.Chat`), the Conversations API (`ExOpenAI.Conversations`),
   Models (`ExOpenAI.Models`), Embeddings (`ExOpenAI.Embeddings`),
-  Moderations (`ExOpenAI.Moderations`) and Audio (`ExOpenAI.Audio`) are
-  implemented (Phases 1–2).
+  Moderations (`ExOpenAI.Moderations`), Audio (`ExOpenAI.Audio`) and Files
+  & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`) are implemented
+  (Phases 1–2).
 
   ## Usage
 
@@ -44,6 +45,9 @@ defmodule ExOpenAI do
 
       ExOpenAI.Audio.save(mp3, "hello.mp3")
 
+      {:ok, file} =
+        ExOpenAI.upload_file(client, {"examples.jsonl", jsonl}, %{"purpose" => "fine-tune"})
+
   ## Configuration
 
   All configuration is optional; sensible defaults are provided:
@@ -63,9 +67,11 @@ defmodule ExOpenAI do
     Client,
     Conversations,
     Embeddings,
+    Files,
     Models,
     Moderations,
-    Responses
+    Responses,
+    Uploads
   }
 
   @doc """
@@ -679,4 +685,121 @@ defmodule ExOpenAI do
   """
   @spec extract_transcript(map()) :: String.t() | nil
   defdelegate extract_transcript(response), to: Audio
+
+  # ---------------------------------------------------------------------------
+  # Files API (/files) — see ExOpenAI.Files
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Uploads a file (`POST /files`, multipart); `params` carries the
+  multipart fields (`"purpose"` and any other parameter the endpoint
+  accepts).
+
+  See `ExOpenAI.Files.upload/4`.
+  """
+  @spec upload_file(Client.client(), Files.file_source(), map(), keyword()) ::
+          Client.response()
+  defdelegate upload_file(client, source, params \\ %{}, opts \\ []), to: Files, as: :upload
+
+  @doc """
+  Splits a large binary into upload parts, uploads them, and completes
+  the upload (the `ExOpenAI.Uploads` flow).
+
+  See `ExOpenAI.Files.upload_large/4`.
+  """
+  @spec upload_large_file(Client.client(), Files.file_source(), map(), keyword()) ::
+          Client.response()
+  defdelegate upload_large_file(client, source, params \\ %{}, opts \\ []),
+    to: Files,
+    as: :upload_large
+
+  @doc """
+  Lists files (`GET /files`); query parameters (`:purpose`, `:limit`,
+  `:order`, `:after`) pass through `params:`.
+
+  See `ExOpenAI.Files.list/2`.
+  """
+  @spec list_files(Client.client(), keyword()) :: Client.response()
+  defdelegate list_files(client, opts \\ []), to: Files, as: :list
+
+  @doc """
+  Retrieves a file's metadata (`GET /files/{file_id}`).
+
+  See `ExOpenAI.Files.get/3`.
+  """
+  @spec get_file(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_file(client, file_id, opts \\ []), to: Files, as: :get
+
+  @doc """
+  Downloads a file's content as raw bytes (`GET /files/{file_id}/content`).
+
+  See `ExOpenAI.Files.content/3`.
+  """
+  @spec download_file(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate download_file(client, file_id, opts \\ []), to: Files, as: :content
+
+  @doc """
+  Deletes a file (`DELETE /files/{file_id}`).
+
+  See `ExOpenAI.Files.delete/3`.
+  """
+  @spec delete_file(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_file(client, file_id, opts \\ []), to: Files, as: :delete
+
+  @doc """
+  Extracts the file id from a Files API response.
+
+  See `ExOpenAI.Files.extract_file_id/1`.
+  """
+  @spec extract_file_id(map()) :: String.t() | nil
+  defdelegate extract_file_id(response), to: Files
+
+  @doc """
+  Extracts the list of file maps from a `list_files/2` response.
+
+  See `ExOpenAI.Files.extract_files/1`.
+  """
+  @spec extract_files(map()) :: [map()]
+  defdelegate extract_files(response), to: Files
+
+  # ---------------------------------------------------------------------------
+  # Uploads API (/uploads) — see ExOpenAI.Uploads
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Creates an in-progress upload (`POST /uploads`) for a chunked file
+  upload.
+
+  See `ExOpenAI.Uploads.create/3`.
+  """
+  @spec create_upload(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_upload(client, params, opts \\ []), to: Uploads, as: :create
+
+  @doc """
+  Uploads one part of an in-progress upload
+  (`POST /uploads/{upload_id}/parts`, multipart).
+
+  See `ExOpenAI.Uploads.add_part/4`.
+  """
+  @spec add_upload_part(Client.client(), String.t(), binary(), keyword()) :: Client.response()
+  defdelegate add_upload_part(client, upload_id, data, opts \\ []), to: Uploads, as: :add_part
+
+  @doc """
+  Completes an in-progress upload with the part ids from
+  `add_upload_part/4` (`POST /uploads/{upload_id}/complete`).
+
+  See `ExOpenAI.Uploads.complete/4`.
+  """
+  @spec complete_upload(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate complete_upload(client, upload_id, params, opts \\ []),
+    to: Uploads,
+    as: :complete
+
+  @doc """
+  Cancels an in-progress upload (`POST /uploads/{upload_id}/cancel`).
+
+  See `ExOpenAI.Uploads.cancel/3`.
+  """
+  @spec cancel_upload(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate cancel_upload(client, upload_id, opts \\ []), to: Uploads, as: :cancel
 end
