@@ -1515,4 +1515,161 @@ defmodule ExOpenAITest do
       assert conn.request_path == "/v1/live/sessions/live_test_123/content"
     end
   end
+
+  describe "Webhooks delegates" do
+    test "the endpoint delegates reach their exact paths" do
+      client = Fixtures.test_client(@stub_name)
+
+      stub_json(Fixtures.sample_webhook_endpoints_list())
+
+      assert {:ok, %{"data" => [%{"id" => "whsec_ep_test_123"}]}} =
+               ExOpenAI.list_webhook_endpoints(client)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/webhook_endpoints"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      stub_json(Fixtures.sample_created_webhook_endpoint())
+
+      params = %{
+        "url" => "https://example.com/webhooks/openai",
+        "events" => ["response.completed"]
+      }
+
+      assert {:ok, %{"secret" => _secret}} =
+               ExOpenAI.create_webhook_endpoint(client, params)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/webhook_endpoints"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+      assert read_json_body(conn) == params
+
+      stub_json(Fixtures.sample_webhook_endpoint())
+
+      assert {:ok, %{"id" => "whsec_ep_test_123"}} =
+               ExOpenAI.get_webhook_endpoint(client, "whsec_ep_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123"
+
+      stub_json(Fixtures.sample_webhook_endpoint())
+
+      assert {:ok, %{"id" => "whsec_ep_test_123"}} =
+               ExOpenAI.update_webhook_endpoint(client, "whsec_ep_test_123", %{
+                 "description" => "Rotated endpoint"
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123"
+      assert read_json_body(conn) == %{"description" => "Rotated endpoint"}
+
+      stub_json(%{"id" => "whsec_ep_test_123", "object" => "webhook.endpoint", "deleted" => true})
+
+      assert {:ok, %{"deleted" => true}} =
+               ExOpenAI.delete_webhook_endpoint(client, "whsec_ep_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123"
+
+      stub_json(
+        Fixtures.sample_created_webhook_endpoint(Fixtures.rotated_webhook_signing_secret())
+      )
+
+      assert {:ok, %{"secret" => _secret}} =
+               ExOpenAI.rotate_webhook_endpoint_secret(client, "whsec_ep_test_123")
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123/rotate_secret"
+      assert {"authorization", "Bearer sk-test-123"} in conn.req_headers
+
+      # Exercise the generated default-parameter clauses of the delegate
+      # (the call with fewer arguments inserts the remaining defaults).
+      stub_json(
+        Fixtures.sample_created_webhook_endpoint(Fixtures.rotated_webhook_signing_secret())
+      )
+
+      assert {:ok, %{"secret" => _secret}} =
+               ExOpenAI.rotate_webhook_endpoint_secret(client, "whsec_ep_test_123", %{})
+
+      assert_received {:stubbed_request, conn}
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123/rotate_secret"
+      assert read_json_body(conn) == %{}
+
+      stub_json(
+        Fixtures.sample_created_webhook_endpoint(Fixtures.rotated_webhook_signing_secret())
+      )
+
+      assert {:ok, %{"secret" => _secret}} =
+               ExOpenAI.rotate_webhook_endpoint_secret(client, "whsec_ep_test_123", %{}, [])
+
+      assert_received {:stubbed_request, conn}
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123/rotate_secret"
+      assert read_json_body(conn) == %{}
+
+      assert {:ok, _result} =
+               ExOpenAI.test_webhook_endpoint(client, "whsec_ep_test_123", %{
+                 "event" => "ping"
+               })
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "POST"
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123/test"
+      assert read_json_body(conn) == %{"event" => "ping"}
+
+      stub_json(%{"http_session" => %{"is_test" => true}})
+
+      assert {:ok, _result} =
+               ExOpenAI.test_webhook_endpoint(
+                 client,
+                 "whsec_ep_test_123",
+                 %{"event" => "ping"},
+                 []
+               )
+
+      assert_received {:stubbed_request, conn}
+      assert conn.request_path == "/v1/webhook_endpoints/whsec_ep_test_123/test"
+      assert read_json_body(conn) == %{"event" => "ping"}
+
+      stub_json(Fixtures.sample_webhook_event_types_list())
+
+      assert {:ok, %{"data" => [%{"event" => "response.completed"} | _more]}} =
+               ExOpenAI.list_webhook_event_types(client)
+
+      assert_received {:stubbed_request, conn}
+      assert conn.method == "GET"
+      assert conn.request_path == "/v1/webhook_event_types"
+    end
+
+    test "extract and verify delegates reach ExOpenAI.Webhooks" do
+      assert [%{"id" => "whsec_1"}] =
+               ExOpenAI.extract_webhook_endpoints(%{"data" => [%{"id" => "whsec_1"}]})
+
+      assert ExOpenAI.extract_webhook_endpoints(%{}) == []
+
+      assert [%{"event" => "response.completed"}] =
+               ExOpenAI.extract_webhook_event_types(%{
+                 "data" => [%{"event" => "response.completed"}]
+               })
+
+      assert ExOpenAI.extract_webhook_event_types(%{}) == []
+
+      body = Fixtures.sample_webhook_event_body()
+      secret = Fixtures.webhook_signing_secret()
+      timestamp = to_string(System.system_time(:second))
+
+      signature = Fixtures.webhook_signature(body, "msg_evt_test_123", timestamp, secret)
+      headers = Fixtures.webhook_headers("msg_evt_test_123", timestamp, "v1," <> signature)
+
+      assert :ok = ExOpenAI.verify_webhook_signature(body, headers, secret)
+
+      assert {:error, :no_matching_signature} =
+               ExOpenAI.verify_webhook_signature(body <> "!", headers, secret)
+    end
+  end
 end

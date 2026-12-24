@@ -1416,4 +1416,105 @@ defmodule ExOpenAI.Fixtures do
       8_000::little-32, 16_000::little-32, 2::little-16, 16::little-16, "data", 4::little-32,
       0::little-16, 0::little-16>>
   end
+
+  # ===========================================================================
+  # Webhooks (ExOpenAI.Webhooks)
+  # ===========================================================================
+
+  # A signing secret in the form OpenAI returns it: the "whsec_" prefix
+  # plus base64-encoded key bytes (POST /webhook_endpoints and
+  # POST /webhook_endpoints/{id}/rotate_secret).
+  def webhook_signing_secret, do: "whsec_" <> Base.encode64("samplekey")
+
+  # The signing secret from *before* a rotation: during the rotation
+  # window a webhook may present either secret's signature in the
+  # webhook-signature header.
+  def rotated_webhook_signing_secret, do: "whsec_" <> Base.encode64("previouskey!")
+
+  # Webhook endpoint object (GET /webhook_endpoints/{id}). The one-time
+  # "secret" only appears in the create and rotate responses.
+  def sample_webhook_endpoint do
+    %{
+      "id" => "whsec_ep_test_123",
+      "object" => "webhook.endpoint",
+      "url" => "https://example.com/webhooks/openai",
+      "description" => "Production endpoint",
+      "events" => ["response.completed", "batch.completed"],
+      "status" => "enabled",
+      "created_at" => 1_734_220_800
+    }
+  end
+
+  # The create/rotate response shape: the endpoint plus the "secret"
+  # shown exactly once.
+  def sample_created_webhook_endpoint(secret \\ webhook_signing_secret()) do
+    sample_webhook_endpoint() |> Map.put("secret", secret)
+  end
+
+  def sample_webhook_endpoints_list do
+    %{
+      "object" => "list",
+      "data" => [sample_webhook_endpoint()],
+      "first_id" => "whsec_ep_test_123",
+      "last_id" => "whsec_ep_test_123",
+      "has_more" => false
+    }
+  end
+
+  # One event type entry for GET /webhook_event_types (the full list is
+  # in the webhooks section of docs/openapi-surface.md).
+  def sample_webhook_event_type(event \\ "response.completed") do
+    %{"event" => event, "description" => "#{event} was emitted"}
+  end
+
+  def sample_webhook_event_types_list do
+    %{
+      "object" => "list",
+      "data" => [sample_webhook_event_type(), sample_webhook_event_type("batch.completed")],
+      "first_id" => "response.completed",
+      "last_id" => "batch.completed",
+      "has_more" => false
+    }
+  end
+
+  # The raw webhook event body the API POSTs to a subscriber endpoint —
+  # exactly what verify_signature/4 is given (the raw bytes, not a
+  # re-encoded map).
+  def sample_webhook_event_body do
+    Jason.encode!(%{
+      "id" => "msg_evt_test_123",
+      "type" => "response.completed",
+      "created_at" => 1_734_220_800,
+      "data" => %{
+        "id" => "resp_test_123",
+        "object" => "response",
+        "status" => "completed"
+      }
+    })
+  end
+
+  # Standard Webhooks signature for tests: HMAC-SHA256 over
+  # "<webhook-id>.<webhook-timestamp>.<body>", base64-encoded. A
+  # "whsec_"-prefixed secret is base64-decoded after the prefix; a
+  # secret without the prefix is used as-is.
+  def webhook_signature(body, webhook_id, timestamp, secret) do
+    key =
+      case secret do
+        "whsec_" <> encoded -> Base.decode64!(encoded)
+        raw -> raw
+      end
+
+    digest = :crypto.mac(:hmac, :sha256, key, "#{webhook_id}.#{timestamp}.#{body}")
+    Base.encode64(digest)
+  end
+
+  # The Standard Webhooks headers as a list of {name, value} tuples
+  # (the shape Plug.Conn.req_headers/1 returns).
+  def webhook_headers(webhook_id, timestamp, signature_value) do
+    [
+      {"webhook-id", webhook_id},
+      {"webhook-timestamp", timestamp},
+      {"webhook-signature", signature_value}
+    ]
+  end
 end

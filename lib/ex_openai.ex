@@ -16,8 +16,9 @@ defmodule ExOpenAI do
   & Uploads (`ExOpenAI.Files`, `ExOpenAI.Uploads`), Vector Stores
   (`ExOpenAI.VectorStores`), Images (`ExOpenAI.Images`), Batches
   (`ExOpenAI.Batches`), the Realtime API and its WebSocket session
-  (`ExOpenAI.Realtime`, `ExOpenAI.Realtime.Connection`), and the agent
-  Live API (`ExOpenAI.Live`) are implemented.
+  (`ExOpenAI.Realtime`, `ExOpenAI.Realtime.Connection`), the agent
+  Live API (`ExOpenAI.Live`), and Webhooks (`ExOpenAI.Webhooks`) are
+  implemented.
 
   ## Usage
 
@@ -79,7 +80,8 @@ defmodule ExOpenAI do
     Realtime,
     Responses,
     Uploads,
-    VectorStores
+    VectorStores,
+    Webhooks
   }
 
   @doc """
@@ -1428,4 +1430,135 @@ defmodule ExOpenAI do
   defdelegate download_live_recording(client, session_id, opts \\ []),
     to: Live,
     as: :content
+
+  # ---------------------------------------------------------------------------
+  # Webhooks API (/webhook_endpoints, /webhook_event_types) —
+  # see ExOpenAI.Webhooks
+  # ---------------------------------------------------------------------------
+
+  @doc """
+  Lists webhook endpoints (`GET /webhook_endpoints`); query parameters
+  pass through `params:`.
+
+  See `ExOpenAI.Webhooks.list/2`.
+  """
+  @spec list_webhook_endpoints(Client.client(), keyword()) :: Client.response()
+  defdelegate list_webhook_endpoints(client, opts \\ []), to: Webhooks, as: :list
+
+  @doc """
+  Creates a webhook endpoint (`POST /webhook_endpoints`); `params`
+  carries `"url"`, `"description"`, and `"events"`. The response carries
+  the endpoint's signing secret in `"secret"`, shown exactly once.
+
+  See `ExOpenAI.Webhooks.create/3`.
+  """
+  @spec create_webhook_endpoint(Client.client(), map(), keyword()) :: Client.response()
+  defdelegate create_webhook_endpoint(client, params, opts \\ []), to: Webhooks, as: :create
+
+  @doc """
+  Retrieves a webhook endpoint
+  (`GET /webhook_endpoints/{webhook_endpoint_id}`).
+
+  See `ExOpenAI.Webhooks.get/3`.
+  """
+  @spec get_webhook_endpoint(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate get_webhook_endpoint(client, webhook_endpoint_id, opts \\ []),
+    to: Webhooks,
+    as: :get
+
+  @doc """
+  Updates a webhook endpoint
+  (`POST /webhook_endpoints/{webhook_endpoint_id}`).
+
+  See `ExOpenAI.Webhooks.update/4`.
+  """
+  @spec update_webhook_endpoint(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate update_webhook_endpoint(client, webhook_endpoint_id, params, opts \\ []),
+    to: Webhooks,
+    as: :update
+
+  @doc """
+  Deletes a webhook endpoint
+  (`DELETE /webhook_endpoints/{webhook_endpoint_id}`).
+
+  See `ExOpenAI.Webhooks.delete/3`.
+  """
+  @spec delete_webhook_endpoint(Client.client(), String.t(), keyword()) :: Client.response()
+  defdelegate delete_webhook_endpoint(client, webhook_endpoint_id, opts \\ []),
+    to: Webhooks,
+    as: :delete
+
+  @doc """
+  Rotates a webhook endpoint's signing secret
+  (`POST /webhook_endpoints/{webhook_endpoint_id}/rotate_secret`); the
+  response carries the new secret in `"secret"`, shown exactly once.
+
+  See `ExOpenAI.Webhooks.rotate_secret/4`.
+  """
+  @spec rotate_webhook_endpoint_secret(Client.client(), String.t(), map(), keyword()) ::
+          Client.response()
+  defdelegate rotate_webhook_endpoint_secret(
+                client,
+                webhook_endpoint_id,
+                params \\ %{},
+                opts \\ []
+              ),
+              to: Webhooks,
+              as: :rotate_secret
+
+  @doc """
+  Sends a test event through a webhook endpoint
+  (`POST /webhook_endpoints/{webhook_endpoint_id}/test`); `params`
+  carries the event to deliver.
+
+  See `ExOpenAI.Webhooks.test/4`.
+  """
+  @spec test_webhook_endpoint(Client.client(), String.t(), map(), keyword()) :: Client.response()
+  defdelegate test_webhook_endpoint(client, webhook_endpoint_id, params \\ %{}, opts \\ []),
+    to: Webhooks,
+    as: :test
+
+  @doc """
+  Lists the webhook event types (`GET /webhook_event_types`).
+
+  See `ExOpenAI.Webhooks.list_event_types/2`.
+  """
+  @spec list_webhook_event_types(Client.client(), keyword()) :: Client.response()
+  defdelegate list_webhook_event_types(client, opts \\ []), to: Webhooks, as: :list_event_types
+
+  @doc """
+  Extracts the list of webhook endpoint maps from a
+  `list_webhook_endpoints/2` response.
+
+  See `ExOpenAI.Webhooks.extract_webhook_endpoints/1`.
+  """
+  @spec extract_webhook_endpoints(map()) :: [map()]
+  defdelegate extract_webhook_endpoints(response), to: Webhooks
+
+  @doc """
+  Extracts the list of webhook event type maps from a
+  `list_webhook_event_types/2` response.
+
+  See `ExOpenAI.Webhooks.extract_webhook_event_types/1`.
+  """
+  @spec extract_webhook_event_types(map()) :: [map()]
+  defdelegate extract_webhook_event_types(response), to: Webhooks
+
+  @doc """
+  Verifies the Standard Webhooks signature headers of an incoming
+  webhook against an endpoint's signing secret; `body` is the raw
+  request body and `headers` a list of `{name, value}` tuples or a map.
+
+  See `ExOpenAI.Webhooks.verify_signature/4`.
+  """
+  @spec verify_webhook_signature(
+          binary(),
+          [{String.t() | atom(), String.t()}] | %{(String.t() | atom()) => String.t()},
+          String.t(),
+          keyword()
+        ) :: :ok | {:error, atom()}
+  defdelegate verify_webhook_signature(body, headers, secret, opts \\ []),
+    to: Webhooks,
+    as: :verify_signature
 end
